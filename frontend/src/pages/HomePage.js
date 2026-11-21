@@ -11,7 +11,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Progress } from '../components/ui/progress';
-import { Plus, Check, Sunrise, Sun, Moon, Flame, Loader2, Gem, Shield, Zap, X, Play, ReviveIcon, SparkleIcon } from '../components/icons';
+import { Plus, Check, Sunrise, Sun, Moon, Flame, Loader2, Gem, Shield, X, Play, ReviveIcon, SparkleIcon } from '../components/icons';
 import DailyQuests from '../components/home/DailyQuests';
 import StreakCelebration from '../components/home/StreakCelebration';
 import PushPrimer from '../components/home/PushPrimer';
@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabaseClient';
 import { toast } from 'sonner';
 import { drainTitleUnlocks } from '../components/profile/TitleUnlockToast';
 import { soundEngine } from '../utils/SoundEngine';
+import { GameArt, LevelEmblem } from '../components/art';
 
 // Client's LOCAL calendar day (YYYY-MM-DD). The complete/uncomplete RPCs key
 // completions on this instead of the server's UTC day, so a habit finished near
@@ -286,7 +287,7 @@ export default function HomePage() {
             <div className="rounded-2xl bg-[var(--gm-card)] text-[var(--gm-ink)] p-4 shadow-[var(--gm-shadow-card)]">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#D4F36B] text-[#2B3A06] flex items-center justify-center flex-shrink-0">
-                  <Flame className="w-5 h-5" />
+                  <GameArt name="flame" size={26} />
                 </div>
                 <div className="flex-1">
                   <p className="font-medium text-sm">{currentRoast.text || currentRoast}</p>
@@ -339,7 +340,7 @@ export default function HomePage() {
             {(
               <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
                 <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#141416] cursor-default" data-testid="gems-display">
-                  <Gem className="w-4 h-4 text-[#D4F36B]" />
+                  <GameArt name="gem" size={20} />
                   <span className="text-sm font-display font-black text-white">{user?.gems ?? 0}</span>
                 </div>
                 {streakShields > 0 && (
@@ -396,7 +397,8 @@ export default function HomePage() {
                 </motion.div>
 
                 {/* Tile 3 — Level */}
-                <motion.div variants={fadeUp} className="rounded-[24px] bg-[#FF9F82] p-4" data-testid="stat-tile-level">
+                <motion.div variants={fadeUp} className="relative rounded-[24px] bg-[#FF9F82] p-4" data-testid="stat-tile-level">
+                  <LevelEmblem level={currentLevel} size={44} className="absolute top-2.5 right-2.5" />
                   <div className="font-display text-[#4D1A0B] text-[28px] sm:text-3xl leading-none">
                     Lv {currentLevel}
                   </div>
@@ -416,7 +418,7 @@ export default function HomePage() {
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   {boostMultiplier > 0 && (
                     <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#D4F36B] text-[#2B3A06]" data-testid="boost-active">
-                      <Zap className="w-3.5 h-3.5" />
+                      <GameArt name="bolt" size={18} />
                       <span className="text-xs font-bold">{boostMultiplier}× XP active</span>
                     </div>
                   )}
@@ -1185,11 +1187,20 @@ function LevelUpCelebration({ data, onDismiss }) {
           Level Up
         </motion.p>
 
+        {/* The new rank's emblem slams in first — the thing you ground for */}
+        <motion.div
+          initial={{ scale: 0, rotate: -18, y: 40 }} animate={{ scale: [0, 1.18, 0.96, 1], rotate: [-18, 6, -2, 0], y: 0 }}
+          transition={{ duration: 0.9, times: [0, 0.55, 0.8, 1], ease: 'easeOut', delay: 0.1 }}
+          className="mb-2" data-testid="level-up-emblem"
+        >
+          <LevelEmblem level={data.level} size={168} />
+        </motion.div>
+
         {/* Giant level number — black on lime */}
         <motion.div
           initial={{ scale: 0, rotate: -8 }} animate={{ scale: [0, 1.25, 1], rotate: 0 }}
           transition={{ duration: 0.7, times: [0, 0.6, 1], ease: 'easeOut' }}
-          className="text-[8rem] sm:text-[11rem] font-black font-display leading-[0.85] tracking-[-0.04em]"
+          className="text-[5.5rem] sm:text-[8rem] font-black font-display leading-[0.85] tracking-[-0.04em]"
           style={{ color: INK, textShadow: '0 6px 0 rgba(15,18,16,0.12)' }}
           data-testid="level-number"
         >
@@ -1226,7 +1237,7 @@ function LevelUpCelebration({ data, onDismiss }) {
             style={{ backgroundColor: INK }}
             data-testid="level-reward"
           >
-            <Gem className="w-4 h-4" style={{ color: '#D4F36B' }} />
+            <GameArt name="gem" size={22} />
             <span className="font-label text-sm font-bold uppercase tracking-[0.06em] text-white">+{rewardGems} Gems</span>
           </motion.div>
         )}

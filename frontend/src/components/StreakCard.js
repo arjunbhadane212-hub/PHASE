@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldIcon, FlameIcon, GemIcon } from './icons';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabaseClient';
+import { GameArt } from './art';
 
 // The streak hero. It has two faces on purpose (loss aversion, the core of
 // every streak app):
@@ -99,7 +100,9 @@ export default function StreakCard({ streak = 0, shieldsActive = 0, doneToday = 
           {streak}
         </span>
         <span className="font-sans text-[17px] font-medium mb-2" style={{ color: sub }}>{streak === 1 ? 'day' : 'days'}</span>
-        <FlameIcon size={26} variant={lit ? 'solid' : 'outline'} color={lit ? '#2B3A06' : (atRisk ? '#D4F36B' : 'rgba(255,255,255,0.5)')} className="mb-2 ml-auto" />
+        {lit
+          ? <GameArt name="flame" size={34} className="mb-2 ml-auto block" />
+          : <FlameIcon size={26} variant="outline" color={atRisk ? '#D4F36B' : 'rgba(255,255,255,0.5)'} className="mb-2 ml-auto" />}
       </div>
 
       <p className="font-sans font-medium text-[16px] mt-1" style={{ color: atRisk ? '#FFFFFF' : sub }} data-testid="streak-status">{status}</p>

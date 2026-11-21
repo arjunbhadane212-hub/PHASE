@@ -6,14 +6,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useGame } from '../contexts/GameContext';
 import { Gem, Flame, Shield, Clock, Check, Loader2, Play, Square, Volume2, VolumeX, ArrowLeft, Lock } from '../components/icons';
 import BackButton from '../components/BackButton';
-import { Palette } from '@phosphor-icons/react/dist/csr/Palette';
-import { Waveform } from '@phosphor-icons/react/dist/csr/Waveform';
-import { Lightning } from '@phosphor-icons/react/dist/csr/Lightning';
-import { FirstAidKit } from '@phosphor-icons/react/dist/csr/FirstAidKit';
 import { supabase } from '../lib/supabaseClient';
 import { AURA_ORDER, getAura, hexA, GRACE_TIERS } from '../data/focusAuras';
 import { SOUND_ORDER, getSound, createSoundEngine } from '../data/focusSounds';
 import { EASE, SPRING, fadeUp, staggerParent } from '../lib/motion';
+import { GameArt } from '../components/art';
 
 // UI v3 — Focus shop rebuilt as the ONE place for everything Focus Mode owns:
 //   · "Your setup" — the timer screen + session sound you'll see next session,
@@ -28,10 +25,10 @@ const TONE = {
   lime: { bg: '#D4F36B', ink: '#2B3A06' },
 };
 const SHELVES = {
-  screens:    { label: 'Timer screens', blurb: 'The full-screen look of every session.', Icon: Palette, t: TONE.sky },
-  sounds:     { label: 'Sounds', blurb: 'Quiet ambience that plays while you focus.', Icon: Waveform, t: TONE.pink },
-  upgrades:   { label: 'Upgrades', blurb: 'More grace before leaving the tab fails a session.', Icon: Lightning, t: TONE.sun },
-  essentials: { label: 'Essentials', blurb: 'Protect and restore your streak.', Icon: FirstAidKit, t: TONE.lime },
+  screens:    { label: 'Timer screens', blurb: 'The full-screen look of every session.', art: 'screens', t: TONE.sky },
+  sounds:     { label: 'Sounds', blurb: 'Quiet ambience that plays while you focus.', art: 'sound', t: TONE.pink },
+  upgrades:   { label: 'Upgrades', blurb: 'More grace before leaving the tab fails a session.', art: 'bolt', t: TONE.sun },
+  essentials: { label: 'Essentials', blurb: 'Protect and restore your streak.', art: 'medkit', t: TONE.lime },
 };
 const ORDER = ['home', 'screens', 'sounds', 'upgrades', 'essentials'];
 const CARD = 'rounded-[24px] bg-[color:var(--gm-card)]';
@@ -199,7 +196,7 @@ export default function FocusShopPage() {
           <p className="text-[14px] text-[color:var(--gm-muted)] mt-1.5">Make every session yours</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#9DD3F7] text-[#0B2E45]" data-testid="focus-gem-balance">
-          <Gem className="w-5 h-5" />
+          <GameArt name="gem" size={22} />
           <span className="font-display text-[18px] tabular-nums">{(gems ?? 0).toLocaleString()}</span>
         </div>
       </div>
@@ -244,7 +241,7 @@ export default function FocusShopPage() {
                       transition={{ duration: 0.45, ease: EASE }} whileTap={{ scale: 0.96 }}
                       className="rounded-[24px] p-4 text-left flex flex-col gap-6 min-h-[132px]" style={{ background: sh.t.bg, color: sh.t.ink }}
                       data-testid={`focus-browse-${id}`}>
-                      <sh.Icon size={30} weight="fill" />
+                      <GameArt name={sh.art} size={44} />
                       <span>
                         <span className="block font-display text-[20px] leading-tight">{sh.label}</span>
                         <span className="block text-[13px] font-semibold opacity-75 mt-0.5">{shelfMeta[id]}</span>
@@ -277,7 +274,7 @@ export default function FocusShopPage() {
                     <span className="block font-display text-[30px] leading-none">{SHELVES[view].label}</span>
                     <span className="block text-[14px] font-semibold mt-2 opacity-75">{SHELVES[view].blurb}</span>
                   </span>
-                  {(() => { const I = SHELVES[view].Icon; return <I size={42} weight="fill" />; })()}
+                  <GameArt name={SHELVES[view].art} size={56} />
                 </span>
               </motion.button>
 
@@ -396,7 +393,7 @@ export default function FocusShopPage() {
                 <motion.div className="space-y-2.5" variants={staggerParent(0.08, 0.15)} initial="hidden" animate="show">
                   {revive && (
                     <motion.div variants={fadeUp} className={`${CARD} p-4 flex items-center gap-4`} data-testid="focus-item-streak_revive">
-                      <span className="w-14 h-14 rounded-full flex items-center justify-center flex-none" style={{ background: TONE.lime.bg, color: TONE.lime.ink }}><Flame className="w-7 h-7" variant="solid" /></span>
+                      <span className="w-14 h-14 rounded-full flex items-center justify-center flex-none" style={{ background: TONE.lime.bg, color: TONE.lime.ink }}><GameArt name="flame" size={34} /></span>
                       <div className="flex-1 min-w-0">
                         <p className="text-[17px] font-bold text-[color:var(--gm-ink)]">Streak Revive</p>
                         <p className="text-[13px] text-[color:var(--gm-muted)]">Brings back a broken streak · {reviveOwned}/{reviveMax} owned</p>

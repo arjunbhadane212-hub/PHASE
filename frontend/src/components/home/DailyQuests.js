@@ -4,12 +4,14 @@ import { toast } from 'sonner';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../contexts/AuthContext';
 import { soundEngine } from '../../utils/SoundEngine';
-import { GemIcon, BoltIcon, LevelIcon, SparkleIcon, XpIcon, ClockIcon, ShieldIcon, Check, Sun } from '../icons';
+import { GemIcon, Check } from '../icons';
+import { GameArt } from '../art';
 
 // Daily quests — three a day, progress computed by the server from real
 // completions (get_daily_quests), claimed for gems (claim_daily_quest).
 // Replaces the hard-coded placeholder cards that used to sit here.
-const ICONS = { q_first: BoltIcon, q_three: LevelIcon, q_perfect: SparkleIcon, q_hard: ShieldIcon, q_morning: Sun, q_xp: XpIcon, q_focus: ClockIcon };
+// Each quest gets its own full-colour object from the Phase art set.
+const ART = { q_first: 'bolt', q_three: 'level', q_perfect: 'sparkle', q_hard: 'shield', q_morning: 'sun', q_xp: 'xp', q_focus: 'clock' };
 
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -54,13 +56,13 @@ export default function DailyQuests({ refreshKey = 0 }) {
       </div>
       <ul className="space-y-3">
         {quests.map((q) => {
-          const Icon = ICONS[q.key] || BoltIcon;
+          const art = ART[q.key] || 'bolt';
           const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
           const ready = q.complete && !q.claimed;
           return (
             <li key={q.key} className="flex items-center gap-3" data-testid={`quest-${q.key}`}>
               <span className={`w-9 h-9 rounded-xl flex items-center justify-center flex-none ${q.claimed ? 'bg-[#D4F36B] text-[#2B3A06]' : 'bg-[var(--gm-badge)] text-[var(--gm-ink)]'}`}>
-                {q.claimed ? <Check size={18} /> : <Icon size={18} />}
+                {q.claimed ? <Check size={18} /> : <GameArt name={art} size={26} />}
               </span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">

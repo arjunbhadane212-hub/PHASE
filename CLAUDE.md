@@ -47,7 +47,7 @@ Red   #B91C1C                   — destructive only
 
 **Type** — Bricolage Grotesque (display: `.font-display`, weight 800) + Figtree (everything else, weights 500–900). Nothing thin; Tailwind `fontSize` scale is enlarged in `tailwind.config.js`. Labels are sentence case, not mono/uppercase. Archivo / JetBrains Mono / General Sans / Satoshi are retired.
 
-**Icons** — Phosphor (`@phosphor-icons/react`), wrapped in `components/icons/index.js` (bold by default, `variant="solid"` → fill). ALWAYS import Phosphor per icon (`@phosphor-icons/react/dist/csr/Name`) — a root/namespace import bloats the bundle. Never import icons into the first-load bundle (App.js, contexts, ErrorBoundary).
+**Icons** — the hand-drawn "Chunk" set (see "Icon System" below) via `components/icons` and `components/art`; Phosphor Bold only for plain affordances, ALWAYS deep-imported per icon (`@phosphor-icons/react/dist/csr/Name`). Never import icons into the first-load bundle (App.js, contexts, ErrorBoundary).
 
 **Motion** — `framer-motion` + shared tokens in `src/lib/motion.js` (ease-out-quint, ~0.5s). Nothing teleports:
 - Dashboard pages glide 14px in nav order (no exit wait). Top-level routes use the CSS `.route-fade` (keeps framer out of the first-load bundle — keep it that way).
@@ -316,7 +316,7 @@ Update 4:             Seasonal drops
 **Status exception — Weekly League (leaderboard) is BUILT** (Arjun-approved, July 2026). Backend + UI are live: `get_leaderboard()` / `get_period_result()` RPCs, `pg_cron` weekly reset (Mon 00:00 UTC), League nav item in Game Mode. See `supabase/migrations/README_leaderboard.md`. Notes:
 - It is **Game Mode only** — Focus Mode earns no league XP and is never grouped.
 - It uses its **own** 10-tier ladder (Bronze→Prime) in `users.leaderboard_tier`, separate from the XP-level ladder in `users.rank`. Tier 9 "Apex" here is a name collision with rank 10 "Apex" — unrelated systems.
-- Tier badges (UI v3, Nov 2026): flat `components/TierEmblem.js` — shape by family (circle → hexagon → shield → star), Phosphor glyph (crown/diamond/fire/trophy), 1–3 pips. Tier colours in `data/leaderboardTiers.js` were recoloured onto the UI v3 palette — **no purple** (Eclipse is pink, Prime is ink + gold). The old purple-tier exception is retired.
+- Tier badges (Nov 2026): `components/TierEmblem.js` → Chunk `<LeagueEmblem>` — hex crest (Bronze/Silver/Gold) → octagon gem (Platinum/Nova/Eclipse) → flame crest (Zenith/Vertex/Apex) → black seal + gold laurel (Prime). Tier colours in `data/leaderboardTiers.js` were recoloured onto the UI v3 palette — **no purple** (Eclipse is pink, Prime is ink + gold). The old purple-tier exception is retired.
 - Standings are Pro-gated (`users.is_pro`); free users see the blurred upsell.
 
 ---
@@ -330,18 +330,28 @@ each with its **own glyph and its own accent colour** (`data/titleGlyphs.js`).
 - `shop_items.source_system` (`shop` / `streak` / `hours` / `box`) → how you GET it.
 - `shop_items.rarity_tier` (`common` → `mythic`) → how much PRESENTATION the chip gets.
 
-**The rarity ladder is a restraint ladder, not a brightness dial** (this is the
-fix for "flashy / too aggressive"):
+**Title chips — UI v3 (Nov 2026), `components/profile/TitlePlate.js`.** One pill
+geometry for every tier (same height, same type size — Arjun: "size should be
+same, design should be different"). Chip colour = the app's rarity colour; each
+step up ADDS one physical thing:
 ```
-common     outlined only, muted ink      — a plain tag
-rare       accent at 14%, hairline
-epic       accent at 24%, stronger hairline
-legendary  SOLID pastel surface, dark ink — the premium jump
-mythic     solid + one slow, low-contrast sheen
+common     grey pill (--gm-track) · bare glyph · name
+rare       sky pill · glyph in a white coin
+epic       pink pill · dark coin · trailing sparkle
+legendary  sun pill · dark coin in the title's own accent · dark crown cap · coin flips every 7s
+mythic     inverse pill (ink on light / white on dark) · coin in the title's accent ·
+           five-colour Phase palette signature · coin flips every 7s
 ```
-The solid pastel surface is the app's most premium gesture (same treatment as
-the shop's primary CTA pills), so it is **withheld until legendary**. There is
-**no glow anywhere** in the title system. Display type follows UI v3 (Bricolage Grotesque).
+Per-title accent (`data/titleGlyphs.js` ACCENTS) is one of lime/sun/coral/sky/pink
+only. Flat only — no glow, shimmer or gradient; the coin flip (`.tp-coin` in
+index.css) is off under reduced motion. Preview every title at `/dev/titles`.
+
+**Every title's icon + accent is designed in `Titles/source/titles.mjs`** (69
+bespoke icons drawn for their names). `node Titles/source/build.mjs` regenerates
+the `Titles/` folder (cards SVG/PNG, icons, index.html gallery, README catalogue)
+AND `frontend/src/data/titleArt.js`, which `titleGlyphs.js` reads first. Never
+hand-edit `titleArt.js`; a new title needs an entry in `titles.mjs`.
+Display type follows UI v3 (Bricolage Grotesque).
 
 **Acquisition:** 24 shop titles are buyable (`box_only=false` + `price_gems`:
 common 400 / rare 900 / epic 1800 / legendary 3200 / mythic 6000). The 32 earned
@@ -438,16 +448,29 @@ UI v3 token for that role (see `docs/UI_DESIGN_SYSTEM.md`) — NOT with blue.
 
 ---
 
-## Icon System (UI v3 — Nov 2026)
+## Icon System — "Chunk" art set (Nov 2026)
 
-- **Import icons ONLY from `components/icons`** — never from `lucide-react` or the
-  Phosphor root directly. Every name (Gem, Flame, Crown, Check, ChevronRight…) maps
-  to a **Phosphor** glyph, bold by default, `variant="solid"` → fill.
-- Adding an icon: deep-import it in `components/icons/index.js`
-  (`@phosphor-icons/react/dist/csr/Name`) and wrap with `ph()`. Never
-  `import * from '@phosphor-icons/react'` — it bundles every icon.
-- League emblems: `components/TierEmblem.js` (flat badges; `data/tierEmblemArt.js`
-  is no longer used by it). No emoji as UI icons. Preview at `/dev/icons`.
+- **One hand-drawn family for every logo, badge and icon.** Source of truth:
+  `frontend/src/art/phaseArt.js` (pure SVG string builders, 100 grid). Blueprint +
+  every icon as SVG: `~/Desktop/Phase/Icons` (`index.html`, regenerate with
+  `node ~/Desktop/Phase/Icons/source/build.mjs`). Preview in-app at `/dev/icons`.
+- Style rules: fat rounded silhouette · darker lip under it · right half one shade
+  darker + one light pill top-left · embossed white symbols · flat only (no glow,
+  gradient, outline). Never drop a stock icon in for a game concept.
+- Components (`components/art`): `<LevelEmblem level/>` (15 ranks, frame grows:
+  coin → shield → winged → crowned → prestige), `<LeagueEmblem tier/>` (hex crest →
+  octagon gem → flame crest → Prime seal), `<GameArt name/>` (full-colour objects),
+  `<PhaseLogo/>`, `monoIcon(name)`.
+- **Import UI icons ONLY from `components/icons`.** Concept names (Gem, Flame, Zap,
+  Crown, Shield, Trophy, Lock, Clock, Bell, Home, Settings, User, Brain, Gamepad2…)
+  are Chunk mono glyphs (solid default, `variant="outline"` for stroke; nav passes
+  outline/solid). Plain affordances (chevrons, X, check, arrows, eye, spinner) stay
+  Phosphor Bold — deep-import per icon, never the Phosphor root.
+- Keep `components/art` and `src/art` out of the first-load bundle (App.js,
+  contexts, ErrorBoundary). `PhaseMark.js` is static JSX for that reason — keep it
+  in sync with `phaseMark()` and `public/icon.svg`.
+- Locked ranks/leagues show their REAL badge greyed (the prize stays visible);
+  only unrevealed prestige ranks use the locked coin.
 
 ## Shop, quests, rewards, push (Nov 2026) — see docs/RETENTION_AND_SHOP.md
 

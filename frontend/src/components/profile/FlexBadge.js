@@ -15,7 +15,8 @@
 // still read their live values, they simply express them through the label and
 // the emblem rather than through brightness.
 
-import { Trophy, Globe2, Crown, ChevronsUp, ChevronsDown, Minus } from '../icons';
+import { Globe2, ChevronsUp, ChevronsDown, Minus } from '../icons';
+import { LevelEmblem } from '../art';
 import TierEmblem from '../TierEmblem';
 import { FlameGlyph } from './Sigil';
 import TitlePlate from './TitlePlate';
@@ -43,9 +44,7 @@ export function RankBadge({ level, progressPct, size = 'md' }) {
     <FlexBadge
       size={size}
       title={b.isMax ? 'Apex — the top of the ladder' : `Level ${b.level} · ${b.progressPct ?? 0}% to the next rank`}
-      icon={b.isMax
-        ? <Crown className="w-3.5 h-3.5 flex-none" strokeWidth={2} />
-        : <Trophy className="w-3.5 h-3.5 flex-none" strokeWidth={2} />}
+      icon={<LevelEmblem level={b.level} size={size === 'lg' ? 26 : 22} className="-ml-1" />}
       label={b.name}
       value={`LV ${b.level}`}
       data-testid="badge-rank"
@@ -77,7 +76,7 @@ export function StandingBadge({ standing, leagueTier, size = 'md' }) {
       title={b.placed
         ? `#${b.position} of ${b.groupSize} in ${b.tierName} · ${b.zoneLabel.toLowerCase()} zone · live`
         : 'Not placed in a league this period'}
-      icon={<TierEmblem tier={b.tier.n} size={18} plate={false} />}
+      icon={<TierEmblem tier={b.tier.n} size={22} plate={false} className="-ml-1" />}
       label={b.tierName}
       value={b.placed ? `#${b.position}` : 'UNPLACED'}
       data-testid="badge-standing"

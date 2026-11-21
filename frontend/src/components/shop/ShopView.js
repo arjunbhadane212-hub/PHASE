@@ -27,6 +27,7 @@ import { ShopItemIcon, shopItemTone } from '../ShopIcons';
 import MysteryBoxesHeader from '../MysteryBoxesHeader';
 import { CARD, MONO, ShopCard, SectionHeader, ClockTiles, Price, usePrefersCalm } from './ShopPieces';
 import { CATEGORY_COPY, ROTATING, RARITY, fmt } from './shopModel';
+import { GameArt } from '../art';
 
 const NAV = [
   { id: 'today', label: 'Today' },
@@ -85,7 +86,7 @@ function Essentials({ items, gems, buying, onBuy, onActivate, activeMultiplier, 
             onClick={() => (item.isXpBoost ? onActivate(item) : onBuy(item))}
             className={`${CARD} p-3 text-left flex flex-col gap-2.5`} data-testid={`shop-item-${item.key}`}>
             <span className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: tone.bg, color: tone.ink }}>
-              <ShopItemIcon itemKey={item.key} size={22} />
+              <ShopItemIcon itemKey={item.key} size={30} />
             </span>
             <span>
               <span className="block font-sans font-bold text-[15px] text-[color:var(--gm-ink)]">{item.name}</span>
@@ -190,7 +191,7 @@ export default function ShopView({
           <h1 className="font-display text-[44px] sm:text-[52px] leading-[0.95] text-[color:var(--gm-ink)] mt-1" data-testid="shop-title">Shop</h1>
         </div>
         <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D4F36B] flex-none mt-1" data-testid="shop-gem-balance">
-          <GemIcon size={17} className="text-[#2B3A06]" />
+          <GameArt name="gem" size={21} />
           <span className="text-[17px] font-display text-[#2B3A06] tabular-nums">{fmt(gems)}</span>
         </div>
       </div>
@@ -428,7 +429,7 @@ export default function ShopView({
                     </button>
                     {cat === 'title' && earnedLine && (
                       <button type="button" onClick={onEarnedTitles} className={`${CARD} mt-2.5 w-full p-3 flex items-center gap-3 text-left`} data-testid="earned-titles-row">
-                        <span className="w-10 h-10 rounded-full bg-[color:var(--gm-badge)] text-[color:var(--gm-ink)] flex items-center justify-center flex-none"><FlameIcon size={18} /></span>
+                        <span className="w-10 h-10 rounded-full bg-[color:var(--gm-badge)] text-[color:var(--gm-ink)] flex items-center justify-center flex-none"><GameArt name="flame" size={22} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-sans font-bold text-[color:var(--gm-ink)]">Earned titles aren't for sale</span>
                           <span className="block text-[13px] text-[color:var(--gm-muted)] truncate">{earnedLine}</span>

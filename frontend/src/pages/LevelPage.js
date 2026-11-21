@@ -1,18 +1,9 @@
 import { motion } from 'framer-motion';
 import { reveal } from '../lib/motion';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  Target, Star, Swords, Shield, Flame, Trophy, Crown, Zap, Award, Gem,
-  Rocket, Sparkles, Orbit, Atom, Sun, Lock, Check, ChevronsUp,
-} from '../components/icons';
+import { LevelIcon, Gem, Lock, Check, ChevronsUp } from '../components/icons';
+import { LevelEmblem } from '../components/art';
 import { RANKS, rankInfo, levelForXp, MAX_LEVEL, PRESTIGE_LEVEL } from '../data/levels';
-
-// 2px-outline icon per rank. Prestige tiers (11-15) escalate toward cosmic.
-const LEVEL_ICONS = {
-  1: Target, 2: Star, 3: Swords, 4: Shield, 5: Flame,
-  6: Trophy, 7: Crown, 8: Zap, 9: Award, 10: Gem,
-  11: Rocket, 12: Sparkles, 13: Orbit, 14: Atom, 15: Sun,
-};
 
 const rgbArr = (hex) => {
   const h = hex.replace('#', '');
@@ -25,22 +16,20 @@ const inkOn = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.52 ? '#14171A' : '#FFFFFF';
 };
 
-// Flat rank emblem — no glow. `solid` = filled rank tile (ink icon); otherwise a
-// tonal tile (rank color at low alpha + hairline). This mirrors the title-system
-// restraint ladder (solid surface is the premium gesture, withheld, never a glow).
-function Emblem({ level, color, size = 'hero', solid = false }) {
-  const Icon = LEVEL_ICONS[level] || Star;
-  const c = rgb(color);
-  const hero = size === 'hero';
-  const box = hero ? 'w-20 h-20 rounded-[20px]' : 'w-11 h-11 rounded-xl';
-  const ic = hero ? 'w-9 h-9' : 'w-5 h-5';
+// Rank emblem — the hand-drawn badge for that rank (src/art/phaseArt.js).
+// Locked ranks still show their real badge, greyed under a lock, so you can
+// SEE what you're grinding for. Unrevealed prestige ranks stay a mystery.
+function Emblem({ level, size = 60, locked = false, hidden = false }) {
+  if (hidden) return <LevelEmblem level={level} size={size} locked />;
   return (
-    <div className={`${box} flex-shrink-0 grid place-items-center`}
-      style={solid
-        ? { background: color }
-        : { background: `rgba(${c},0.14)`, border: `1px solid rgba(${c},0.30)` }}>
-      <Icon className={ic} strokeWidth={2} style={{ color: solid ? inkOn(color) : color }} />
-    </div>
+    <span className="relative inline-flex flex-none" style={{ width: size, height: size }}>
+      <LevelEmblem level={level} size={size} style={locked ? { filter: 'grayscale(0.9)', opacity: 0.55 } : undefined} />
+      {locked && (
+        <span className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full grid place-items-center bg-[color:var(--gm-ink)] text-[color:var(--gm-bg)]">
+          <Lock className="w-3.5 h-3.5" />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -52,7 +41,6 @@ export default function LevelPage() {
   const currentLevel = user?.rank || levelForXp(currentXP);
   const info = rankInfo(currentLevel);
   const accent = info.color;
-  const accentRgb = rgb(accent);
   const isMaxLevel = currentLevel >= MAX_LEVEL;
   const isPrestigeNow = currentLevel >= PRESTIGE_LEVEL;
 
@@ -77,7 +65,7 @@ export default function LevelPage() {
         style={{ background: 'var(--gm-card)', border: '1px solid var(--gm-track)', boxShadow: 'var(--gm-shadow-card)' }}
         data-testid="current-level-card">
         <div className="flex items-center gap-5">
-          <Emblem level={currentLevel} color={accent} size="hero" solid />
+          <LevelEmblem level={currentLevel} size={128} className="-my-2" />
           <div className="min-w-0">
             <p className="font-label text-[12px] font-bold uppercase tracking-[0.16em] text-[color:var(--gm-muted)] mb-1.5 flex items-center gap-1.5">
               {isPrestigeNow && <ChevronsUp className="w-3 h-3" strokeWidth={2.5} style={{ color: accent }} />}
@@ -109,16 +97,23 @@ export default function LevelPage() {
               initial={{ width: 0 }} animate={{ width: `${xpProgress}%` }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
               style={{ background: accent }} />
           </div>
-          <p className="font-sans text-sm text-[color:var(--gm-muted)] mt-2.5">
+          <div className="flex items-center justify-between gap-3 mt-2.5">
+          <p className="font-sans text-sm text-[color:var(--gm-muted)]">
             {isMaxLevel ? (
               <span className="font-semibold" style={{ color: accent }}>You've reached Eternal — the final form. Legend.</span>
             ) : (
               <>
                 <span className="font-bold text-[color:var(--gm-ink)]">{xpRemaining.toLocaleString()} XP</span>
-                {' '}until <span className="font-semibold" style={{ color: nextInfo.color }}>{nextInfo.name}</span>
+                {' '}until <span className="font-semibold text-[color:var(--gm-ink)]">{nextInfo.name}</span>
               </>
             )}
           </p>
+          {!isMaxLevel && (
+            <span className="flex items-center gap-1.5 flex-none font-label text-[12px] font-bold text-[color:var(--gm-muted)]" data-testid="level-next-emblem">
+              Next <LevelEmblem level={currentLevel + 1} size={40} />
+            </span>
+          )}
+          </div>
         </div>
       </div>
 
@@ -138,7 +133,7 @@ export default function LevelPage() {
 
       {/* ── ROADMAP ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 mb-5">
-        <Trophy className="w-4 h-4 text-[color:var(--gm-muted)]" strokeWidth={2} />
+        <LevelIcon className="w-4 h-4 text-[color:var(--gm-muted)]" />
         <h2 className="font-label text-[13px] font-bold uppercase tracking-[0.12em] text-[color:var(--gm-muted)]">The Climb</h2>
       </div>
 
@@ -150,7 +145,6 @@ export default function LevelPage() {
           const isPrestige = level.level >= PRESTIGE_LEVEL;
           const revealed = !isPrestige || level.level <= currentLevel + 1;
           const c = rgb(level.color);
-          const Icon = LEVEL_ICONS[level.level] || Star;
           const railAbove = level.level <= currentLevel;
           const firstPrestige = level.level === PRESTIGE_LEVEL;
 
@@ -181,7 +175,7 @@ export default function LevelPage() {
                       : { background: 'var(--gm-badge)', border: '1px solid var(--gm-track)' }
                     }>
                     {isCompleted ? <Check className="w-5 h-5" strokeWidth={2.5} style={{ color: inkOn(level.color) }} />
-                      : isCurrent ? <Icon className="w-5 h-5" strokeWidth={2} style={{ color: level.color }} />
+                      : isCurrent ? <LevelEmblem level={level.level} size={34} />
                       : <Lock className="w-4 h-4 text-[color:var(--gm-muted)]" strokeWidth={2} />}
                   </div>
                   {idx !== RANKS.length - 1 && (
@@ -235,14 +229,7 @@ export default function LevelPage() {
                         )}
                       </div>
                     </div>
-                    {revealed ? (
-                      <Emblem level={level.level} color={level.color} size="sm" solid={isCurrent} />
-                    ) : (
-                      <div className="w-11 h-11 flex-shrink-0 grid place-items-center rounded-xl"
-                        style={{ background: 'var(--gm-badge)', border: '1px dashed var(--gm-track)' }}>
-                        <Lock className="w-4 h-4 text-[color:var(--gm-muted)]" strokeWidth={2} />
-                      </div>
-                    )}
+                    <Emblem level={level.level} size={isCurrent ? 72 : 60} locked={isLocked} hidden={!revealed} />
                   </div>
                 </div>
               </div>

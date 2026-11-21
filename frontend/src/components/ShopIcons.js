@@ -1,11 +1,21 @@
-// Shop item marks — thin adapter over the ONE icon set (components/icons).
-// Kept so existing callers (box opening, shop) resolve a key to its mark
-// without knowing which concept it maps to.
-import { itemIconFor, SparkleIcon as Sparkle } from './icons';
+// Shop item marks — resolves an item key to its full-colour object from the
+// Phase art set (src/art/phaseArt.js): shield, revive, bolt (XP boost), box,
+// title tag, banner flag, motion popper. Used by the box opening and the shop.
+import { SparkleIcon as Sparkle } from './icons';
+import { GameArt } from './art';
 
-export function ShopItemIcon({ itemKey = '', className, size, variant }) {
-  const Icon = itemIconFor(itemKey);
-  return <Icon className={className} size={size} variant={variant} />;
+export function artFor(itemKey = '') {
+  if (itemKey === 'streak_shield' || itemKey.startsWith('focus_shield')) return 'shield';
+  if (itemKey === 'streak_revive') return 'revive';
+  if (itemKey.startsWith('boost_xp_')) return 'bolt';
+  if (itemKey.startsWith('title_')) return 'title';
+  if (itemKey.startsWith('banner_')) return 'banner';
+  if (itemKey.startsWith('anim_') || itemKey.startsWith('fx_')) return 'motion';
+  return 'box';
+}
+
+export function ShopItemIcon({ itemKey = '', className, size }) {
+  return <GameArt name={artFor(itemKey)} size={size} className={className} />;
 }
 
 export function SparkleIcon({ className }) {
