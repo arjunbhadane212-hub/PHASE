@@ -16,19 +16,20 @@
 // The flex comes from a ladder where every step ADDS one physical thing, so a
 // higher title visibly carries more than a lower one:
 //
-//   common     grey pill · glyph · name
-//   rare       + sky colour · glyph in a white coin
-//   epic       + pink · DARK coin · trailing sparkle
-//   legendary  + sun · dark coin with the title's own colour · dark crown cap
-//   mythic     the whole chip inverts · coin in the title's own colour ·
-//              the full Phase palette as a five-colour signature
+//   common     grey pill · art · name
+//   rare       + sky colour
+//   epic       + pink · trailing sparkle
+//   legendary  + sun · dark crown cap · the art flips every 7s
+//   mythic     the whole chip inverts · the full Phase palette as a
+//              five-colour signature · the art flips every 7s
 //
-// Identity (which title) = per-title glyph + accent from data/titleGlyphs.js.
+// Identity (which title) = its own full-colour Chunk drawing (art/titleDrawings.js),
+// sitting at the front of the chip like a sticker. Every tier uses the same art size.
 // API unchanged: titleKey / name / tier / size / showTier.
 
-import { TitleGlyph, accentFor } from '../../data/titleGlyphs';
+import { TitleArt } from '../art';
 
-const BASE = { h: 32, font: 14.5, glyph: 16 };
+const BASE = { h: 32, font: 14.5, art: 27 };
 const SCALE = { sm: 0.86, md: 1, lg: 1.15 };
 
 // Fixed palette (constant in both themes — see UI_DESIGN_SYSTEM.md §2.1).
@@ -38,18 +39,17 @@ const P = {
 };
 const SPECTRUM = [P.lime, P.sun, P.coral, P.sky, P.pink];
 
-// Per-tier look. `coin` = the disc behind the glyph (null = bare glyph).
-// 'accent' means "use this title's own accent colour".
+// Per-tier chip colours. The art brings its own colour, so no coin is needed.
 const TIERS = {
   // --gm-track, not --gm-badge: badge is almost the paper colour, so a common
   // chip vanished on shop previews (which sit on paper).
-  common:    { bg: 'var(--gm-track)', name: 'var(--gm-ink)', glyph: 'var(--gm-ink)', coin: null },
-  rare:      { bg: P.sky,  name: P.skyInk,  glyph: P.skyInk,  coin: '#FFFFFF' },
-  epic:      { bg: P.pink, name: P.pinkInk, glyph: P.pink,    coin: P.pinkInk },
-  legendary: { bg: P.sun,  name: P.sunInk,  glyph: 'accent',  coin: P.ink },
+  common:    { bg: 'var(--gm-track)', name: 'var(--gm-ink)' },
+  rare:      { bg: P.sky,  name: P.skyInk },
+  epic:      { bg: P.pink, name: P.pinkInk },
+  legendary: { bg: P.sun,  name: P.sunInk },
   // Mythic follows the app's inverse rule: ink on light, near-white on dark —
   // either way it is the one chip that is the opposite of everything around it.
-  mythic:    { bg: 'var(--gm-ink)', name: 'var(--gm-bg)', glyph: 'accentInk', coin: 'accent' },
+  mythic:    { bg: 'var(--gm-ink)', name: 'var(--gm-bg)' },
 };
 
 // Small filled marks, 24×24, drawn flat.
@@ -60,28 +60,16 @@ export default function TitlePlate({ titleKey, name, tier = 'common', size = 'md
   const k = SCALE[size] ?? 1;
   const px = (n) => Math.round(n * k * 100) / 100;
   const t = TIERS[tier] || TIERS.common;
-  const accent = accentFor(titleKey);
   const h = px(BASE.h);
   const coinD = px(BASE.h - 8);
 
-  const resolve = (c) => (c === 'accent' ? accent.surface : c === 'accentInk' ? accent.ink : c);
-  const glyphColor = resolve(t.glyph);
-  const coinColor = resolve(t.coin);
-
-  const glyph = (
-    <TitleGlyph titleKey={titleKey} size={px(BASE.glyph)} strokeWidth={tier === 'common' ? 3.6 : 4} />
-  );
-
-  // Legendary + mythic coins flip once every few seconds (tp-coin in index.css):
+  // Legendary + mythic art flips once every few seconds (tp-coin in index.css):
   // flat physical motion, the "this one is special" tell. Off for reduced motion.
   const spins = tier === 'legendary' || tier === 'mythic';
-  const lead = coinColor ? (
-    <span className={spins ? 'tp-coin' : undefined} style={{
-      width: coinD, height: coinD, marginLeft: px(4), flex: 'none', borderRadius: 999,
-      background: coinColor, color: glyphColor, display: 'grid', placeItems: 'center',
-    }}>{glyph}</span>
-  ) : (
-    <span style={{ color: glyphColor, display: 'inline-flex', flex: 'none', paddingLeft: px(11) }}>{glyph}</span>
+  const lead = (
+    <span className={spins ? 'tp-coin' : undefined} style={{ display: 'inline-flex', flex: 'none', marginLeft: px(3) }}>
+      <TitleArt titleKey={titleKey} size={px(BASE.art)} />
+    </span>
   );
 
   // What sits after the name — the "trophy" that grows with rarity.
@@ -139,7 +127,7 @@ export default function TitlePlate({ titleKey, name, tier = 'common', size = 'md
     >
       {lead}
       <span style={{
-        padding: `0 ${nameRight}px 0 ${px(coinColor ? 8 : 7)}px`,
+        padding: `0 ${nameRight}px 0 ${px(5)}px`,
         overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
       }}>{name}</span>
       {tail}

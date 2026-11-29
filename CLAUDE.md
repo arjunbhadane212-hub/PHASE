@@ -332,26 +332,27 @@ each with its **own glyph and its own accent colour** (`data/titleGlyphs.js`).
 
 **Title chips — UI v3 (Nov 2026), `components/profile/TitlePlate.js`.** One pill
 geometry for every tier (same height, same type size — Arjun: "size should be
-same, design should be different"). Chip colour = the app's rarity colour; each
-step up ADDS one physical thing:
+same, design should be different"). Each title's own full-colour drawing sits at
+the front like a sticker; chip colour = the app's rarity colour; each step up
+ADDS one thing:
 ```
-common     grey pill (--gm-track) · bare glyph · name
-rare       sky pill · glyph in a white coin
-epic       pink pill · dark coin · trailing sparkle
-legendary  sun pill · dark coin in the title's own accent · dark crown cap · coin flips every 7s
-mythic     inverse pill (ink on light / white on dark) · coin in the title's accent ·
-           five-colour Phase palette signature · coin flips every 7s
+common     grey pill (--gm-track) · drawing · name
+rare       sky pill
+epic       pink pill · trailing sparkle
+legendary  sun pill · dark crown cap · drawing flips every 7s
+mythic     inverse pill (ink on light / white on dark) · five-colour Phase
+           palette signature · drawing flips every 7s
 ```
-Per-title accent (`data/titleGlyphs.js` ACCENTS) is one of lime/sun/coral/sky/pink
-only. Flat only — no glow, shimmer or gradient; the coin flip (`.tp-coin` in
-index.css) is off under reduced motion. Preview every title at `/dev/titles`.
-
-**Every title's icon + accent is designed in `Titles/source/titles.mjs`** (69
-bespoke icons drawn for their names). `node Titles/source/build.mjs` regenerates
-the `Titles/` folder (cards SVG/PNG, icons, index.html gallery, README catalogue)
-AND `frontend/src/data/titleArt.js`, which `titleGlyphs.js` reads first. Never
-hand-edit `titleArt.js`; a new title needs an entry in `titles.mjs`.
-Display type follows UI v3 (Bricolage Grotesque).
+**Title art = `frontend/src/art/titleDrawings.js`** — one hand-built "Chunk"
+drawing per title (same language as `art/phaseArt.js`: fat rounded silhouette,
+darker lip, right-half shade, light pill, flat colour, no glow). Rendered via
+`<TitleArt>` (`components/art`) in the chip, shop, profile, box opening.
+Arjun's bar: "Duolingo-level" — thin outline glyphs were rejected (2026-11-29).
+A new title needs a drawing there AND a row in `Titles/source/titles.mjs`.
+`node Titles/source/build.mjs` (+ `sh Titles/source/export-png.sh`) rebuilds the
+catalogue folder at `~/Desktop/Phase/Titles` and `data/titleArt.js` (accents only;
+never hand-edit). Preview every chip at `/dev/titles`. The coin flip (`.tp-coin`
+in index.css) is off under reduced motion.
 
 **Acquisition:** 24 shop titles are buyable (`box_only=false` + `price_gems`:
 common 400 / rare 900 / epic 1800 / legendary 3200 / mythic 6000). The 32 earned

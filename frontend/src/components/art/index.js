@@ -12,6 +12,7 @@ import { forwardRef, useId, useMemo } from 'react';
 import {
   levelEmblem, leagueEmblem, GAME, monoIcon as monoMarkup, phaseMark, svgDoc, VB, uniq,
 } from '../../art/phaseArt';
+import { titleArt } from '../../art/titleDrawings';
 import { RANKS } from '../../data/levels';
 import { tierInfo } from '../../data/leaderboardTiers';
 
@@ -49,6 +50,13 @@ export function LeagueEmblem({ tier = 1, size = 56, locked = false, className, s
 
 export function GameArt({ name, size = 24, className, style, label }) {
   const markup = cached(`g${name}`, () => (GAME[name] ? GAME[name].art() : ''));
+  return <Art markup={markup} vb={VB.art} size={size} className={className} style={style} label={label} />;
+}
+
+// Full-colour title art (art/titleDrawings.js) — the same drawing in the
+// chip, the shop, the profile, the box opening and the Titles folder.
+export function TitleArt({ titleKey, size = 28, className, style, label }) {
+  const markup = cached(`t${titleKey}`, () => titleArt(titleKey));
   return <Art markup={markup} vb={VB.art} size={size} className={className} style={style} label={label} />;
 }
 

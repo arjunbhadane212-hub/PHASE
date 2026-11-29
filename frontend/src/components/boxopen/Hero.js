@@ -1,12 +1,12 @@
 // Item art for the box opening. Each pull renders AS ITSELF -- the same art the
 // profile and shop use -- instead of a generic placeholder:
-//   title   -> its own glyph + accent surface (data/titleGlyphs.js)
+//   title   -> its own full-colour drawing (art/titleDrawings.js) on its accent surface
 //   banner  -> the redrawn banner art (components/banners/PhaseBanners.js)
 //   anim/fx -> the flat MotionRing on a neutral avatar
 //   boost   -> its shop icon on a solid tier tile
-import { useEffect, useRef } from 'react';
 import { User, Gem } from '../icons';
-import TitleGlyph, { accentFor } from '../../data/titleGlyphs';
+import { accentFor } from '../../data/titleGlyphs';
+import { TitleArt } from '../art';
 import { PhaseBanner, BANNER_META } from '../banners/PhaseBanners';
 import MotionRing from '../profile/MotionRing';
 import { ShopItemIcon } from '../ShopIcons';
@@ -41,22 +41,18 @@ export function displayName(item) {
 
 export const KIND_LABEL = { title: 'TITLE', banner: 'BANNER', ring: 'PROFILE FX', boost: 'BOOST', generic: 'ITEM' };
 
-// Draw-on for glyph strokes: normalise each path to length 1, then animate the dash.
-const DRAW_CSS = `
-.bo-draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:bo-draw .8s cubic-bezier(.6,0,.2,1) .1s forwards}
-@keyframes bo-draw{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion: reduce){.bo-draw path{animation:none;stroke-dashoffset:0}}
+// The title art pops in with a small overshoot (no draw-on: it is filled art now).
+const POP_CSS = `
+.bo-pop{animation:bo-pop .7s cubic-bezier(.22,1.4,.36,1) .05s both}
+@keyframes bo-pop{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.bo-pop{animation:none}}
 `;
 
-function DrawGlyph({ titleKey, size, strokeWidth = 2.4 }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    ref.current?.querySelectorAll('path').forEach((p) => p.setAttribute('pathLength', '1'));
-  }, [titleKey]);
+function PopArt({ titleKey, size }) {
   return (
-    <span ref={ref} className="bo-draw" style={{ display: 'inline-flex' }}>
-      <style>{DRAW_CSS}</style>
-      <TitleGlyph titleKey={titleKey} size={size} strokeWidth={strokeWidth} />
+    <span className="bo-pop" style={{ display: 'inline-flex' }}>
+      <style>{POP_CSS}</style>
+      <TitleArt titleKey={titleKey} size={size} />
     </span>
   );
 }
@@ -77,7 +73,7 @@ export function Hero({ item, scale = 1 }) {
         background: a.surface, color: a.ink, borderRadius: 24, padding: '30px 28px 24px',
         width: 'min(84vw, 340px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14,
       }}>
-        <DrawGlyph titleKey={item.item_key} size={96} />
+        <PopArt titleKey={item.item_key} size={124} />
         <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 28, letterSpacing: '-0.01em', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1 }}>
           {name}
         </div>
@@ -129,7 +125,7 @@ export function MiniArt({ item }) {
     const a = accentFor(item.item_key);
     return (
       <div style={{ width: 54, height: 54, borderRadius: 14, background: a.surface, color: a.ink, display: 'grid', placeItems: 'center', flex: 'none' }}>
-        <TitleGlyph titleKey={item.item_key} size={30} strokeWidth={3.6} />
+        <TitleArt titleKey={item.item_key} size={40} />
       </div>
     );
   }
