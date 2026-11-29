@@ -1,5 +1,24 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { registerServiceWorker, syncPushSubscription, disablePush } from '../lib/push';
+
+// The device's local calendar day (YYYY-MM-DD).
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Once per session: tell the server our timezone (drives streak day boundaries
+// and when reminders fire) and refresh this device's push subscription.
+let deviceSynced = false;
+async function syncDevice(profile) {
+  if (deviceSynced) return;
+  deviceSynced = true;
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && profile?.timezone !== tz) await supabase.rpc('set_my_timezone', { p_tz: tz });
+  } catch { /* non-fatal */ }
+  registerServiceWorker().then(() => syncPushSubscription()).catch(() => {});
+}
 
 const AuthContext = createContext(null);
 
@@ -22,14 +41,26 @@ export function formatApiErrorDetail(detail) {
   return String(detail);
 }
 
-async function fetchProfile(userId) {
-  const { data, error } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', userId)
-    .single();
-  if (error) throw error;
-  return data;
+// Fetch the user's profile row, retrying briefly. Right after signup (and the
+// first OAuth login) the row is created by the handle_new_user DB trigger,
+// which can land a beat after the auth session does — a single-shot read then
+// 404s and the caller treats the account as profile-less. A profile-less user
+// has no `onboarding_completed`, which reads as falsy and wrongly bounces an
+// established account back into onboarding, so it is worth a couple of retries.
+async function fetchProfile(userId, { retries = 3 } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    if (!error && data) return data;
+    lastError = error;
+    // Short, growing backoff to ride out trigger lag / a transient blip.
+    await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+  }
+  throw lastError ?? new Error('Profile not found');
 }
 
 function mergeAuthUser(authUser, profile) {
@@ -45,6 +76,10 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // null = checking, false = not auth, object = auth
   const [loading, setLoading] = useState(true);
   const hasChecked = useRef(false);
+  // Mirror of `user` so loadUser can read the previous value without being
+  // re-created on every change (keeps the onAuthStateChange subscription stable).
+  const userRef = useRef(null);
+  useEffect(() => { userRef.current = user; }, [user]);
 
   const loadUser = useCallback(async (authUser) => {
     if (!authUser) {
@@ -56,7 +91,7 @@ export function AuthProvider({ children }) {
     // Streak Shields to bridge missed days. Idempotent + cheap; safe to await
     // before reading the profile so the fetched row reflects the result.
     try {
-      await supabase.rpc('evaluate_streak');
+      await supabase.rpc('evaluate_streak', { p_client_date: localDateStr() });
     } catch { /* non-fatal — never block sign-in on this */ }
     let merged;
     try {
@@ -72,8 +107,20 @@ export function AuthProvider({ children }) {
       }
 
       merged = mergeAuthUser(authUser, profile);
+      syncDevice(profile);
     } catch {
-      merged = mergeAuthUser(authUser, null);
+      // Profile fetch failed even after retries (network blip, or an
+      // onAuthStateChange token-refresh re-run while offline). Do NOT fabricate
+      // a profile-less user — that drops `onboarding_completed` and bounces an
+      // established session into onboarding. Keep the last known profile for
+      // this same account if we have one; only fall back to a bare user when we
+      // genuinely have nothing for this id.
+      const prev = userRef.current;
+      if (prev && typeof prev === 'object' && prev.id === authUser.id) {
+        merged = prev;
+      } else {
+        merged = mergeAuthUser(authUser, null);
+      }
     }
     setUser(merged);
     return merged;
@@ -128,7 +175,43 @@ export function AuthProvider({ children }) {
     return false;
   };
 
+  // OAuth sign-in. The browser is redirected to the provider, then back to
+  // `/auth/callback`, which lets our existing onAuthStateChange pick up the
+  // session and route via LandingOrRedirect. New users land with a profile
+  // created by the handle_new_user trigger (name pulled from the OAuth
+  // payload) and no onboarding, so they're sent to /onboarding.
+  const signInWithGoogle = async () => {
+    // Pre-flight: if Google isn't switched on for this project, Supabase would
+    // bounce the user to a raw JSON error page. Say so here instead.
+    try {
+      const res = await fetch(`${process.env.REACT_APP_SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: process.env.REACT_APP_SUPABASE_ANON_KEY },
+      });
+      const settings = await res.json();
+      if (settings?.external && settings.external.google === false) {
+        throw new Error('Google sign-in is being set up. Use email for now — you can link Google later with the same email.');
+      }
+    } catch (e) {
+      if (e?.message?.startsWith('Google sign-in')) throw e;
+      /* network hiccup on the pre-check: let the real redirect try */
+    }
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // Land on /dashboard. The ProtectedRoute at that path will bounce new
+        // users to /onboarding (onboarding_completed=false) or let them through.
+        redirectTo: `${window.location.origin}/dashboard`,
+        queryParams: { access_type: 'offline', prompt: 'select_account' },
+      },
+    });
+    if (error) throw error;
+    return data;
+  };
+
   const logout = async () => {
+    // A shared phone must stop getting the previous account's reminders.
+    await disablePush().catch(() => {});
+    deviceSynced = false;
     await supabase.auth.signOut();
     setUser(false);
   };
@@ -155,6 +238,7 @@ export function AuthProvider({ children }) {
       loading,
       login,
       register,
+      signInWithGoogle,
       logout,
       updateUser,
       refreshUser,

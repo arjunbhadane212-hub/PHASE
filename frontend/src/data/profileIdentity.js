@@ -11,12 +11,16 @@ import { tierInfo } from './leaderboardTiers';
 
 // ── Streak ────────────────────────────────────────────────────────────────
 // Tiers locked in CLAUDE.md (Streak Hero Widget). 0 is deliberately dead.
+// `flame` names the stage in data/streakFlames.js. The glyph family carries the
+// tier structurally — more cores, more updraft, more spire as the streak climbs
+// — so the tier reads with the colour stripped out. Nothing on the profile
+// renders a generic Lucide flame any more.
 export const STREAK_TIERS = [
-  { min: 100, key: 'incandescent', label: 'INCANDESCENT', a: '#FBBF24', b: '#FFFFFF', glow: 1.0 },
-  { min: 30,  key: 'gold',         label: 'GOLD',         a: '#FBBF24', b: '#FDE68A', glow: 0.8 },
-  { min: 7,   key: 'amber',        label: 'AMBER',        a: '#F59E0B', b: '#FCD34D', glow: 0.55 },
-  { min: 1,   key: 'ember',        label: 'EMBER',        a: '#F97316', b: '#FDBA74', glow: 0.35 },
-  { min: 0,   key: 'cold',         label: 'COLD',         a: '#6B7280', b: '#9CA3AF', glow: 0.0 },
+  { min: 100, key: 'incandescent', label: 'INCANDESCENT', a: '#FBBF24', b: '#FFFFFF', glow: 1.0,  flame: 'incandescent' },
+  { min: 30,  key: 'gold',         label: 'GOLD',         a: '#FBBF24', b: '#FDE68A', glow: 0.8,  flame: 'gold' },
+  { min: 7,   key: 'amber',        label: 'AMBER',        a: '#F59E0B', b: '#FCD34D', glow: 0.55, flame: 'amber' },
+  { min: 1,   key: 'ember',        label: 'EMBER',        a: '#F97316', b: '#FDBA74', glow: 0.35, flame: 'ember' },
+  { min: 0,   key: 'cold',         label: 'COLD',         a: '#6B7280', b: '#9CA3AF', glow: 0.0,  flame: 'cold' },
 ];
 
 export function streakTier(days) {
@@ -95,25 +99,29 @@ export function standingBadge(standing, leagueTierNum) {
 }
 
 // ── Titles ────────────────────────────────────────────────────────────────
-// `style` comes from shop_items.rarity_style, set from the box a title can
-// drop from. Shared titles (Overkill/Vermin/Relentless) resolve to their
-// highest box, so a Phase pull never renders in Delta chrome.
-export const TITLE_STYLES = {
-  starter: { className: 'title-style-starter', a: '#9AA4B2', b: '#C7CDD6', glow: 0.2,  label: 'Starter', sheen: false, halo: false },
-  delta:   { className: 'title-style-delta',   a: '#3B82F6', b: '#7FB4F5', glow: 0.55, label: 'Delta',   sheen: false, halo: false },
-  phase:   { className: 'title-style-phase',   a: '#FBBF24', b: '#60A5FA', glow: 1.0,  label: 'Phase',   sheen: true,  halo: true  },
-};
+// Title VISUALS no longer live here. A title's identity (its own glyph + its
+// own accent colour) is in data/titleGlyphs.js, and its presentation ladder is
+// in components/profile/TitlePlate.js.
+//
+// What was here -- TITLE_SOURCES, TITLE_STYLES, RARITY_GLOW, resolveTitleSource,
+// styleFromRarity -- modelled a title as "source picks a silhouette, rarity
+// picks a glow intensity". That is the system that made 56 titles look like 5
+// objects and signalled value with brightness. It is gone; nothing maps a title
+// to a glow number any more.
+//
+// All that survives here is the rarity vocabulary itself, which the chip, the
+// shop and the inventory all normalise through.
 
-export function titleStyle(style) {
-  return TITLE_STYLES[style] || TITLE_STYLES.starter;
+// Normalises whatever a row carries into one of the five rarity tiers. Legacy
+// rows spell it 'ultra'; the tier list is common → mythic.
+export const RARITY_TIERS = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+
+export function normalizeRarity(rarity) {
+  const r = String(rarity || '').toLowerCase();
+  if (r === 'ultra') return 'mythic';
+  return RARITY_TIERS.includes(r) ? r : null;
 }
 
-// Legacy rarity strings (pre-migration rows) → the new tier styles.
-export function styleFromRarity(rarity) {
-  if (rarity === 'mythic' || rarity === 'ultra') return 'phase';
-  if (rarity === 'legendary' || rarity === 'epic' || rarity === 'rare') return 'delta';
-  return 'starter';
-}
 
 // ── Global standing ───────────────────────────────────────────────────────
 // Top 1% / 5% / 10% earn light. Everyone else gets an honest, quiet number.
@@ -125,8 +133,9 @@ export function globalBadge(rank, total) {
   const elite = pct <= 1, strong = pct <= 5, notable = pct <= 10;
   return {
     rank: r, total: t, pct,
-    a: elite ? '#FBBF24' : strong ? '#60A5FA' : '#4D8EF0',
-    b: elite ? '#FFFFFF' : strong ? '#BFDBFE' : '#93C5FD',
+    // UI v3 palette: top 1% sun, top 5% sky, else ink with a sky partner.
+    a: elite ? '#FFD25E' : strong ? '#9DD3F7' : '#141416',
+    b: elite ? '#FFFFFF' : strong ? '#D6ECFB' : '#9DD3F7',
     glow: elite ? 1 : strong ? 0.6 : notable ? 0.4 : 0.22,
     sheen: strong,
     halo: elite,

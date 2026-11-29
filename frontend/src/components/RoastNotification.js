@@ -1,13 +1,19 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, X, Zap } from 'lucide-react';
+import { Flame, X, Zap } from './icons';
 import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function RoastNotification() {
   const [roasts, setRoasts] = useState([]);
   const [dismissed, setDismissed] = useState(new Set());
+  const { user } = useAuth();
+  const userId = user && typeof user === 'object' ? user.id : null;
 
+  // Signed-in only. The server decides whether a roast is deserved (nothing
+  // done yet today, afternoon or later, max 2/day) — see check_roast().
   useEffect(() => {
+    if (!userId) return undefined;
     const check = async () => {
       try {
         const { data } = await supabase.rpc('check_roast');
@@ -16,10 +22,10 @@ export default function RoastNotification() {
         }
       } catch { /* ignore */ }
     };
-    check();
-    const interval = setInterval(check, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
+    const first = setTimeout(check, 20_000);
+    const interval = setInterval(check, 15 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(interval); };
+  }, [userId]);
 
   const dismiss = (id) => setDismissed(prev => new Set(prev).add(id));
   const visible = roasts.filter(r => !dismissed.has(r.id));
@@ -38,11 +44,11 @@ export default function RoastNotification() {
             data-testid="roast-notification"
           >
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(27,106,228,0.2)' }}>
-                <Flame className="w-4 h-4 text-[#4D8EF0]" />
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(185,28,28,0.15)' }}>
+                <Flame className="w-4 h-4 text-[#B91C1C]" />
               </div>
-              <p className="text-sm text-white/90 leading-snug flex-1 pt-0.5">{roast.text}</p>
-              <button onClick={() => dismiss(roast.id)} className="p-1 text-white/30 hover:text-white/70 transition-colors flex-shrink-0" data-testid="roast-dismiss">
+              <p className="text-sm font-sans text-[color:var(--gm-ink)] leading-snug flex-1 pt-0.5">{roast.text}</p>
+              <button onClick={() => dismiss(roast.id)} className="p-1 text-[color:var(--gm-muted)] hover:text-[color:var(--gm-ink)] transition-colors flex-shrink-0" data-testid="roast-dismiss">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -85,11 +91,11 @@ export function RoastListener() {
             className="roast-toast"
           >
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(239,68,68,0.15)' }}>
-                <Zap className="w-4 h-4 text-red-400" />
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(185,28,28,0.15)' }}>
+                <Zap className="w-4 h-4 text-[#B91C1C]" />
               </div>
-              <p className="text-sm text-white/90 leading-snug flex-1 pt-0.5">{roast.text}</p>
-              <button onClick={() => dismiss(roast.id)} className="p-1 text-white/30 hover:text-white/70 flex-shrink-0">
+              <p className="text-sm font-sans text-[color:var(--gm-ink)] leading-snug flex-1 pt-0.5">{roast.text}</p>
+              <button onClick={() => dismiss(roast.id)} className="p-1 text-[color:var(--gm-muted)] hover:text-[color:var(--gm-ink)] flex-shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>

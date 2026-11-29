@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400"><style>@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@600;700;800&display=swap');</style>
+<rect width="640" height="400" rx="36" fill="#9DD3F7"/>
+<text x="40" y="64" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="22" fill="#0B2E45">Rare title</text>
+<text x="600" y="64" text-anchor="end" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="20" fill="#0B2E45" opacity="0.55">No. 35 / 69</text>
+<circle cx="162" cy="222" r="104" fill="#FF9F82"/>
+<g transform="translate(100 160) scale(2.5833333333333335)" fill="none" stroke="#4D1A0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8c-2 11 0 21 6 31"/><path d="M22 6c-2 12 0 23 6 34"/><path d="M31 8c-2 11 0 21 6 31"/></g>
+<text x="304" y="206.4" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="62.0" letter-spacing="-0.02em" fill="#0B2E45">Savage</text>
+<text x="304" y="246.4" font-family="'Figtree', Arial, sans-serif" font-weight="700" font-size="21" fill="#0B2E45" opacity="0.72">Delta Box pull</text>
+<text x="40" y="356" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="-0.02em" fill="#0B2E45" opacity="0.5">Phase</text>
+<circle cx="588" cy="342" r="16" fill="#FFFFFF"/>
+</svg>

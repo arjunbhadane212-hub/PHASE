@@ -1,57 +1,53 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronDown, Gem, Star, Lock } from 'lucide-react';
-import { groupPoolByTier, TIER_META } from '../data/boxDrops';
+import BackButton from './BackButton';
+import { X, ChevronDown, Gem, Star, Lock } from './icons';
+import { groupPoolByTier, TIER_META, tierOdds } from '../data/boxDrops';
+import PhaseBoxArt from './PhaseBoxArt';
+
+const GUARANTEE = {
+  starter: null,
+  delta: 'At least 1 Rare or better, every open.',
+  phase: 'At least 1 Legendary or better, every open.',
+};
+
+// Stacked rarity-odds bar
+function OddsBar({ box }) {
+  const odds = tierOdds(box);
+  if (!odds.length) return null;
+  return (
+    <div className="w-full">
+      <div className="flex w-full overflow-hidden rounded-full" style={{ height: 8 }}>
+        {odds.slice().sort((a, b) => a.order - b.order).map((o) => (
+          <div key={o.tier} style={{ width: `${o.pct}%`, background: o.color }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 justify-center">
+        {odds.map((o) => (
+          <span key={o.tier} className="flex items-center gap-1.5">
+            <span style={{ width: 7, height: 7, borderRadius: 7, background: o.color }} />
+            <span className="font-label text-[12px] font-bold tabular-nums text-[color:var(--gm-muted)]">
+              {o.label} {o.pct.toFixed(0)}%
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 // =============================================================================
-// Large box illustration — scaled-up version of the header card icon.
-// Tier intensity drives blue saturation; no purple, no stock VFX.
+// Large box illustration — the shared v2 crystal-box art, scaled up.
 // =============================================================================
 function LargeBoxArt({ boxId }) {
-  const intensity = boxId === 'phase' ? 1.0 : boxId === 'delta' ? 0.85 : 0.6;
-  const lid = `rgba(77, 142, 240, ${0.55 + intensity * 0.35})`;
-  const body = `rgba(27, 106, 228, ${0.18 + intensity * 0.22})`;
-  const stroke = `rgba(77, 142, 240, ${0.7 + intensity * 0.3})`;
   return (
     <div
       className="relative"
-      style={{
-        width: 'min(60vw, 240px)',
-        height: 'min(60vw, 240px)',
-        filter: `drop-shadow(0 0 32px rgba(59, 130, 246, ${0.25 + intensity * 0.25}))`,
-      }}
+      style={{ width: 'min(60vw, 240px)', height: 'min(60vw, 240px)' }}
       data-testid={`box-modal-art-${boxId}`}
     >
-      <svg viewBox="0 0 120 120" className="w-full h-full" aria-hidden="true">
-        <defs>
-          <linearGradient id={`box-grad-large-${boxId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={body} />
-            <stop offset="100%" stopColor="rgba(10,14,20,0.95)" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M20 50 L60 35 L100 50 L100 95 L60 110 L20 95 Z"
-          fill={`url(#box-grad-large-${boxId})`}
-          stroke={stroke}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M20 50 L60 35 L100 50 L60 65 Z"
-          fill={lid}
-          stroke={stroke}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        <line x1="60" y1="65" x2="60" y2="110" stroke={stroke} strokeWidth="1" opacity="0.6" />
-        <path
-          d="M55 35 L55 65 L65 65 L65 35 Z"
-          fill={`rgba(77, 142, 240, ${0.35 + intensity * 0.25})`}
-          opacity="0.7"
-        />
-        <line x1="60" y1="35" x2="60" y2="65" stroke={stroke} strokeWidth="1" opacity="0.5" />
-      </svg>
+      <PhaseBoxArt tier={boxId} className="w-full h-full" />
     </div>
   );
 }
@@ -60,34 +56,20 @@ function LargeBoxArt({ boxId }) {
 // Item row — single drop entry in the drop-rates list.
 // =============================================================================
 function DropRow({ item }) {
-  const tierColorClass =
-    item.tier === 'common' ? 'text-white' :
-    item.tier === 'rare'   ? '' :
-                             'ur-pulse-text';
-  const tierStyle =
-    item.tier === 'rare'  ? { color: '#3B82F6' } :
-    item.tier === 'ultra' ? { color: '#BFD9FF' } :
-                            undefined;
   return (
     <div
       className="flex items-center justify-between py-1.5"
       data-testid={`drop-row-${item.id}`}
     >
-      <span
-        className={`text-[13px] font-medium tracking-wide ${tierColorClass}`}
-        style={tierStyle}
-      >
+      <span className="text-[15px] font-sans font-medium tracking-wide text-[color:var(--gm-ink)]">
         {item.name}
         {item.shared && (
-          <span className="ml-1.5 text-[10px] text-zinc-500 font-bold tracking-widest uppercase">
+          <span className="ml-1.5 text-[12px] text-[color:var(--gm-muted)] font-bold tracking-widest uppercase">
             · shared
           </span>
         )}
       </span>
-      <span
-        className={`text-[13px] font-bold tabular-nums ${tierColorClass}`}
-        style={tierStyle}
-      >
+      <span className="text-[15px] font-label font-bold tabular-nums text-[color:var(--gm-muted)]">
         {item.percent.toFixed(1)}%
       </span>
     </div>
@@ -103,27 +85,13 @@ function DropRatesSection({ box }) {
     <div className="space-y-5" data-testid="drop-rates-list">
       {groups.map(({ tier, items }) => {
         const tierTotal = items.reduce((s, i) => s + i.percent, 0);
-        const headerColorClass =
-          tier === 'common' ? 'text-white/90' :
-          tier === 'rare'   ? '' :
-                              'ur-pulse-text';
-        const headerStyle =
-          tier === 'rare'  ? { color: '#3B82F6' } :
-          tier === 'ultra' ? { color: '#BFD9FF' } :
-                             undefined;
         return (
           <div key={tier} data-testid={`drop-tier-${tier}`}>
-            <div className="flex items-baseline justify-between mb-2 pb-1.5 border-b border-white/5">
-              <span
-                className={`text-[11px] font-black uppercase tracking-[0.22em] ${headerColorClass}`}
-                style={headerStyle}
-              >
+            <div className="flex items-baseline justify-between mb-2 pb-1.5 border-b border-[color:var(--gm-track)]">
+              <span className="text-[13px] font-label font-black uppercase tracking-[0.22em]" style={{ color: TIER_META[tier]?.color || 'var(--gm-ink)' }}>
                 {TIER_META[tier].label}
               </span>
-              <span
-                className={`text-[11px] font-bold tabular-nums ${headerColorClass}`}
-                style={headerStyle}
-              >
+              <span className="text-[13px] font-label font-bold tabular-nums text-[color:var(--gm-muted)]">
                 {tierTotal.toFixed(1)}%
               </span>
             </div>
@@ -135,7 +103,7 @@ function DropRatesSection({ box }) {
       })}
 
       {/* Disclosure footer — Apple/Google loot box compliance */}
-      <div className="pt-4 mt-2 border-t border-white/5 text-[11px] leading-relaxed text-zinc-500">
+      <div className="pt-4 mt-2 border-t border-[color:var(--gm-track)] text-[13px] leading-relaxed text-[color:var(--gm-muted)]">
         <p>
           Drop rates are exact and apply to every box opened. Each item in this
           box has an independent chance to drop based on the rate shown above.
@@ -183,7 +151,7 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.45 }}
             onClick={onClose}
             style={{
               position: 'fixed',
@@ -192,7 +160,7 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
               width: '100vw',
               height: '100vh',
               background: 'rgba(0, 0, 0, 0.75)',
-              zIndex: 1000,
+              zIndex: 10010,
               cursor: 'pointer',
               pointerEvents: 'auto',
             }}
@@ -212,40 +180,37 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              zIndex: 1001,
+              zIndex: 10011,
               pointerEvents: 'none', // let taps around the card fall through to scrim
             }}
             data-testid="box-detail-modal"
           >
             <motion.div
-              initial={{ y: 24, opacity: 0, scale: 0.96 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 24, opacity: 0, scale: 0.96 }}
-              transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+              layoutId={`box-${box.id}`}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="relative flex flex-col"
               style={{
                 width: '85%',
                 maxWidth: 420,
                 height: 'auto',
                 borderRadius: 24,
-                background: '#0A0E14',
-                border: '1.5px solid rgba(59, 130, 246, 0.7)',
+                background: 'var(--gm-card)',
                 padding: '32px 24px',
-                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.6), 0 0 32px rgba(59, 130, 246, 0.15)',
+                boxShadow: 'var(--gm-shadow-card)',
                 pointerEvents: 'auto',
               }}
               onClick={(e) => e.stopPropagation()}
               data-testid={`box-detail-modal-${box?.id}`}
             >
-            {/* Close button */}
+            {/* UI v3: one-tap back pill, top-left. The X on the right still works. */}
+            <div className="absolute top-4 left-4 z-10"><BackButton onClick={onClose} label="Back" testId="box-back" /></div>
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-white/5"
-              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+              className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center transition-colors bg-[color:var(--gm-badge)] hover:brightness-95"
               data-testid="box-modal-close-btn"
               aria-label="Close"
             >
-              <X className="w-4 h-4 text-zinc-400" />
+              <X className="w-4 h-4 text-[color:var(--gm-ink)]" />
             </button>
 
             {/* Hero: box art */}
@@ -255,36 +220,42 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
               {/* Name */}
               <div className="mt-6 flex items-center gap-2" data-testid="box-modal-name">
                 {box.id === 'phase' && (
-                  <Star className="w-3.5 h-3.5 text-[#BFD9FF]" fill="#BFD9FF" strokeWidth={0} />
+                  <Star className="w-3.5 h-3.5 text-[color:var(--gm-muted)]" fill="currentColor" strokeWidth={0} />
                 )}
                 <h2
-                  className="text-[11px] font-black uppercase leading-none"
-                  style={{ color: '#DCE7FA', letterSpacing: '0.22em' }}
+                  className="text-[13px] font-label font-black uppercase leading-none text-[color:var(--gm-muted)]"
+                  style={{ letterSpacing: '0.22em' }}
                 >
                   {box.label}
                 </h2>
               </div>
-              <h1
-                className="mt-2 text-2xl font-black text-white text-center"
-                style={{ fontFamily: "'Satoshi', sans-serif" }}
-              >
+              <h1 className="mt-2 text-2xl font-display font-black text-[color:var(--gm-ink)] text-center">
                 {box.name}
               </h1>
-              <p className="mt-1 text-[12px] text-zinc-500 text-center">
+              <p className="mt-1 text-[14px] text-[color:var(--gm-muted)] text-center">
                 Drops {box.dropsPerOpen} items per open
               </p>
 
               {/* Cost */}
               <div
-                className="mt-5 flex items-center gap-1.5 px-4 py-2 rounded-full"
-                style={{ background: 'rgba(10, 14, 20, 0.85)', border: '1px solid rgba(59, 130, 246, 0.4)' }}
+                className="mt-5 flex items-center gap-1.5 px-4 py-2 rounded-full bg-[color:var(--gm-badge)]"
                 data-testid="box-modal-cost"
               >
-                <Gem className="w-4 h-4 text-[#4D8EF0]" strokeWidth={2.4} />
-                <span className="text-[15px] font-bold text-[#A6C7FF] tabular-nums leading-none">
+                <Gem className="w-4 h-4 text-[#D4F36B]" strokeWidth={2.4} />
+                <span className="text-[17px] font-label font-bold text-[color:var(--gm-ink)] tabular-nums leading-none">
                   {box.cost}
                 </span>
               </div>
+
+              {/* Odds at a glance */}
+              <div className="w-full mt-5">
+                <OddsBar box={box} />
+              </div>
+              {GUARANTEE[box.id] && (
+                <p className="mt-3 text-[13px] font-label font-bold uppercase tracking-[0.08em] text-center" style={{ color: box.id === 'phase' ? '#D4F36B' : '#D4F36B' }}>
+                  ✓ {GUARANTEE[box.id]}
+                </p>
+              )}
             </div>
 
             {/* Primary CTA */}
@@ -292,15 +263,10 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
               <button
                 onClick={() => onOpen?.(box.id)}
                 disabled={!canAfford}
-                className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                style={{
-                  background: canAfford
-                    ? 'linear-gradient(180deg, #2C7BFF 0%, #1B6AE4 100%)'
-                    : 'rgba(27, 106, 228, 0.2)',
-                  color: '#FFFFFF',
-                  boxShadow: canAfford ? '0 0 24px rgba(59, 130, 246, 0.35)' : 'none',
-                  letterSpacing: '0.04em',
-                }}
+                className={`w-full py-3.5 rounded-2xl font-sans font-bold text-sm transition-all active:scale-[0.98] disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+                  canAfford ? 'bg-[#D4F36B] text-[#2B3A06]' : 'bg-[color:var(--gm-badge)] text-[color:var(--gm-muted)]'
+                }`}
+                style={{ letterSpacing: '0.04em' }}
                 data-testid="box-modal-open-btn"
               >
                 {canAfford ? (
@@ -318,12 +284,11 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
             <div className="px-6 pb-12">
               <button
                 onClick={() => setShowRates((v) => !v)}
-                className="w-full flex items-center justify-between py-3 px-4 rounded-xl transition-colors hover:bg-white/[0.03]"
-                style={{ background: 'rgba(10, 14, 20, 0.6)', border: '1px solid rgba(255, 255, 255, 0.06)' }}
+                className="w-full flex items-center justify-between py-3 px-4 rounded-xl transition-colors bg-[color:var(--gm-badge)] hover:brightness-95"
                 data-testid="drop-rates-toggle"
                 aria-expanded={showRates}
               >
-                <span className="text-[12px] font-bold text-zinc-300 uppercase tracking-[0.16em]">
+                <span className="text-[14px] font-label font-bold text-[color:var(--gm-ink)] uppercase tracking-[0.16em]">
                   View Drop Rates
                 </span>
                 <motion.span
@@ -331,7 +296,7 @@ export default function BoxDetailModal({ box, onClose, onOpen, userGems = 0 }) {
                   transition={{ duration: 0.2 }}
                   className="flex items-center justify-center"
                 >
-                  <ChevronDown className="w-4 h-4 text-zinc-400" />
+                  <ChevronDown className="w-4 h-4 text-[color:var(--gm-muted)]" />
                 </motion.span>
               </button>
 

@@ -3,8 +3,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useMode } from '../contexts/ModeContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BarChart, Bar, PieChart, Pie, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid } from 'recharts';
-import { BarChart3, PieChart as PieChartIcon, TrendingUp, AreaChartIcon, Columns3, Gem, Zap, CheckSquare, Loader2 } from 'lucide-react';
+import { BarChart3, PieChart as PieChartIcon, TrendingUp, AreaChartIcon, Columns3, Gem, Zap, CheckSquare, Loader2 } from '../components/icons';
 import { supabase } from '../lib/supabaseClient';
+import { themedChartColors } from '../lib/chartColors';
 
 const CHART_TYPES = [
   { id: 'bar', icon: BarChart3, label: 'Bar' },
@@ -14,12 +15,31 @@ const CHART_TYPES = [
   { id: 'column', icon: Columns3 || BarChart3, label: 'Column' },
 ];
 
-// Blue-only palette per CLAUDE.md color system (no purple, no yellow)
-const COLORS = { gems: '#60A5FA', xp: '#3B82F6', tasks: '#1B6AE4' };
+// Fixed metric identity palette — same surfaces Home uses, constant in both
+// themes (colored surface + dark ink text is the only way cyan/lime stay legible
+// in light AND dark). Each metric's tile color == its chart-series color.
+//   Gems = cyan · XP = purple · Tasks = lime
+const METRIC = {
+  gems:  { surface: '#9DD3F7', ink: '#0B2E45' }, // cyan  (Home streak-hero cyan)
+  xp:    { surface: '#FFD25E', ink: '#4A3500' }, // purple (v2 accent)
+  tasks: { surface: '#D4F36B', ink: '#2B3A06' }, // lime  (Home success/completed)
+};
+
+
+// Dates are the user's LOCAL calendar days — the same ones complete_habit is
+// given (p_client_date) and Home uses — never UTC, or a day boundary shifts by
+// the user's UTC offset.
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDateStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const fmtDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// Base per-completion rewards by difficulty (mirrors complete_habit).
+const REWARD = { easy: { xp: 10, gems: 5 }, medium: { xp: 25, gems: 10 }, hard: { xp: 50, gems: 20 } };
 
 export default function ProgressPage() {
   const { user } = useAuth();
   const { isGameMode } = useMode();
+  const showXp = isGameMode; // Focus Mode has no XP
   const [range, setRange] = useState('weekly');
   const [chartType, setChartType] = useState('bar');
   const [data, setData] = useState(null);
@@ -30,31 +50,47 @@ export default function ProgressPage() {
     setLoading(true);
     try {
       if (range === 'daily') {
-        const today = new Date().toISOString().slice(0, 10);
+        const now = new Date();
+        const today = localDateStr(now);
         const [{ data: log }, { data: comps }] = await Promise.all([
           supabase.from('daily_logs').select('*').eq('user_id', user.id).eq('log_date', today).maybeSingle(),
-          supabase.from('habit_completions').select('habits(time_of_day)').eq('user_id', user.id).eq('completed_date', today),
+          // Only genuinely completed sessions — abandoned Focus sessions are
+          // stored as status='failed' and must not count as done.
+          supabase.from('habit_completions').select('habits(time_of_day, difficulty)')
+            .eq('user_id', user.id).eq('completed_date', today).eq('status', 'completed'),
         ]);
-        const slot = { morning: 0, afternoon: 0, night: 0 };
+        const slot = {
+          morning: { completed: 0, xp: 0, gems: 0 },
+          afternoon: { completed: 0, xp: 0, gems: 0 },
+          night: { completed: 0, xp: 0, gems: 0 },
+        };
         (comps || []).forEach(c => {
           const t = c.habits?.time_of_day;
-          if (t && slot[t] !== undefined) slot[t] += 1;
+          if (!t || !slot[t]) return;
+          const r = REWARD[c.habits?.difficulty] || { xp: 0, gems: 0 };
+          slot[t].completed += 1; slot[t].xp += r.xp; slot[t].gems += r.gems;
         });
+        const logXp = log?.xp_earned_today ?? 0;
+        const logGems = log?.gems_earned_today ?? 0;
+        const slotXp = slot.morning.xp + slot.afternoon.xp + slot.night.xp;
+        const slotGems = slot.morning.gems + slot.afternoon.gems + slot.night.gems;
         setData({
-          xp_earned_today: log?.xp_earned_today ?? 0,
-          gems_earned_today: log?.gems_earned_today ?? 0,
+          periodLabel: `Today · ${fmtDay(now)}`,
+          xp_earned_today: logXp,
+          gems_earned_today: logGems,
           completed_habits: Array.isArray(log?.habits_completed) ? log.habits_completed.length : (comps?.length ?? 0),
-          morning: { completed: slot.morning },
-          afternoon: { completed: slot.afternoon },
-          night: { completed: slot.night },
+          slotsApprox: slotXp !== logXp || slotGems !== logGems,
+          morning: slot.morning,
+          afternoon: slot.afternoon,
+          night: slot.night,
         });
       } else if (range === 'weekly') {
-        // Last 7 days, one bar per day (oldest -> newest, left -> right)
+        // Last 7 local days, one bar per day (oldest -> newest, left -> right)
         const days = 7;
-        const start = new Date();
-        start.setUTCDate(start.getUTCDate() - (days - 1));
-        const startStr = start.toISOString().slice(0, 10);
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+        const startStr = localDateStr(start);
+        const todayStr = localDateStr(now);
 
         const { data: logs, error } = await supabase
           .from('daily_logs')
@@ -70,25 +106,22 @@ export default function ProgressPage() {
         const daily_data = [];
         let total_xp = 0, total_gems = 0, total_tasks = 0;
         for (let i = 0; i < days; i++) {
-          const d = new Date(start);
-          d.setUTCDate(start.getUTCDate() + i);
-          const ds = d.toISOString().slice(0, 10);
-          const l = byDate[ds];
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const l = byDate[localDateStr(d)];
           const xp = l?.xp_earned_today ?? 0;
           const gems = l?.gems_earned_today ?? 0;
           const completed = Array.isArray(l?.habits_completed) ? l.habits_completed.length : 0;
           total_xp += xp; total_gems += gems; total_tasks += completed;
-          const name = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
-          daily_data.push({ day: name, xp, gems, completed });
+          daily_data.push({ day: d.toLocaleDateString('en-US', { weekday: 'short' }), xp, gems, completed });
         }
-        setData({ total_xp, total_gems, total_tasks, daily_data });
+        setData({ periodLabel: `Last 7 days · ${fmtDay(start)} – ${fmtDay(now)}`, total_xp, total_gems, total_tasks, daily_data });
       } else {
-        // Monthly: last 6 calendar months, one bar per month
+        // Monthly: last 6 calendar months (current month is partial), one bar per month
         const MONTHS = 6;
         const now = new Date();
-        const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MONTHS - 1), 1));
-        const startStr = start.toISOString().slice(0, 10);
-        const todayStr = now.toISOString().slice(0, 10);
+        const start = new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1), 1);
+        const startStr = localDateStr(start);
+        const todayStr = localDateStr(now);
 
         const { data: logs, error } = await supabase
           .from('daily_logs')
@@ -111,14 +144,15 @@ export default function ProgressPage() {
         const daily_data = [];
         let total_xp = 0, total_gems = 0, total_tasks = 0;
         for (let i = 0; i < MONTHS; i++) {
-          const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1));
-          const key = d.toISOString().slice(0, 7);
+          const d = new Date(start.getFullYear(), start.getMonth() + i, 1);
+          const key = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
           const b = byMonth[key] || { xp: 0, gems: 0, tasks: 0 };
           total_xp += b.xp; total_gems += b.gems; total_tasks += b.tasks;
-          const name = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-          daily_data.push({ day: name, xp: b.xp, gems: b.gems, completed: b.tasks });
+          daily_data.push({ day: d.toLocaleDateString('en-US', { month: 'short' }), xp: b.xp, gems: b.gems, completed: b.tasks });
         }
-        setData({ total_xp, total_gems, total_tasks, daily_data });
+        const startLabel = start.toLocaleDateString('en-US', { month: 'short' });
+        const endLabel = now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        setData({ periodLabel: `Last 6 months · ${startLabel} – ${endLabel}`, total_xp, total_gems, total_tasks, daily_data });
       }
     } catch (e) {
       console.error('Failed to fetch progress', e);
@@ -133,12 +167,10 @@ export default function ProgressPage() {
   const xpEarned = range === 'daily' ? (data?.xp_earned_today ?? 0) : (data?.total_xp ?? 0);
   const tasksDone = range === 'daily' ? (data?.completed_habits ?? 0) : (data?.total_tasks ?? 0);
 
+  // Slot chart uses each habit's real difficulty rewards (not a flat 25/10).
+  const slotRow = (name, s) => ({ name, xp: s?.xp ?? 0, gems: s?.gems ?? 0, tasks: s?.completed ?? 0 });
   const chartData = range === 'daily'
-    ? [
-        { name: 'Morning', xp: (data?.morning?.completed ?? 0) * 25, gems: (data?.morning?.completed ?? 0) * 10, tasks: data?.morning?.completed ?? 0 },
-        { name: 'Afternoon', xp: (data?.afternoon?.completed ?? 0) * 25, gems: (data?.afternoon?.completed ?? 0) * 10, tasks: data?.afternoon?.completed ?? 0 },
-        { name: 'Night', xp: (data?.night?.completed ?? 0) * 25, gems: (data?.night?.completed ?? 0) * 10, tasks: data?.night?.completed ?? 0 },
-      ]
+    ? [slotRow('Morning', data?.morning), slotRow('Afternoon', data?.afternoon), slotRow('Night', data?.night)]
     : (data?.daily_data ?? []).map(d => ({
         name: d.day,
         xp: d.xp,
@@ -148,58 +180,63 @@ export default function ProgressPage() {
 
   return (
     <div className="min-h-screen p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" data-testid="progress-page">
-      <div className="max-w-4xl mx-auto animate-slide-up">
-        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold font-['Satoshi'] text-white mb-5">Progress</h1>
+      <div className="max-w-4xl mx-auto">
+        <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[color:var(--gm-ink)] tracking-[-0.01em] mb-5">Progress</h1>
 
-        {/* Time Range Toggle */}
-        <div className="flex gap-1 p-1 rounded-xl bg-[#0C1220] border border-[#1A2438] w-fit mb-6" data-testid="range-toggle">
+        {/* Time Range Toggle — active pill is solid cyan (Home hero accent) */}
+        <div className="inline-flex items-center gap-2 mb-6" data-testid="range-toggle">
           {['daily', 'weekly', 'monthly'].map(r => (
             <button key={r} onClick={() => setRange(r)}
-              className={`px-4 sm:px-5 py-2 rounded-lg text-sm font-medium capitalize transition-all ${
-                range === r
-                  ? isGameMode ? 'bg-[#101828] text-[#4D8EF0]' : 'bg-white/10 text-white'
-                  : 'text-zinc-500 hover:text-zinc-300'
+              className={`relative px-4 py-2 rounded-full font-label text-[15px] capitalize transition-colors duration-500 ${
+                range === r ? 'text-[#2B3A06]' : 'text-[color:var(--gm-muted)] hover:text-[color:var(--gm-ink)]'
               }`} data-testid={`range-${r}`}>
-              {r}
+              {range === r && <motion.span layoutId="progress-range-pill" className="absolute inset-0 rounded-full bg-[#D4F36B]" transition={SPRING} />}
+              <span className="relative">{r}</span>
             </button>
           ))}
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 text-zinc-500 animate-spin" /></div>
+          <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 text-[color:var(--gm-muted)] animate-spin" /></div>
         ) : (
           <>
-            {/* Stat Cards */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6" data-testid="stat-cards">
-              <StatCard icon={<Gem className="w-5 h-5" />} value={gemsEarned} label="Gems Earned" color={COLORS.gems} />
-              <StatCard icon={<Zap className="w-5 h-5" />} value={xpEarned} label="XP Earned" color={COLORS.xp} />
-              <StatCard icon={<CheckSquare className="w-5 h-5" />} value={tasksDone} label="Tasks Done" color={COLORS.tasks} />
-            </div>
+            {/* Stat Cards — solid metric-identity surfaces (cyan / purple / lime) */}
+            <p className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[color:var(--gm-muted)] mb-3" data-testid="period-label">{data?.periodLabel}</p>
+            <motion.div key={range} variants={staggerParent(0.08, 0)} initial="hidden" animate="show"
+              className={`grid ${showXp ? 'grid-cols-3' : 'grid-cols-2'} gap-3 sm:gap-4 mb-6`} data-testid="stat-cards">
+              <motion.div variants={fadeUp}><StatCard icon={<Gem className="w-5 h-5" />} value={gemsEarned} label="Gems Earned" tone={METRIC.gems} /></motion.div>
+              {showXp && <motion.div variants={fadeUp}><StatCard icon={<Zap className="w-5 h-5" />} value={xpEarned} label="XP Earned" tone={METRIC.xp} /></motion.div>}
+              <motion.div variants={fadeUp}><StatCard icon={<CheckSquare className="w-5 h-5" />} value={tasksDone} label="Tasks Done" tone={METRIC.tasks} /></motion.div>
+            </motion.div>
 
-            {/* Chart Type Toolbar */}
+            {/* Chart Type Toolbar — active pill is solid lime (success accent) */}
             <div className="flex items-center gap-1 mb-4" data-testid="chart-toolbar">
               {CHART_TYPES.map(({ id, icon: Icon, label }) => (
                 <button key={id} onClick={() => setChartType(id)} title={label}
-                  className={`p-2 rounded-lg transition-all ${
-                    chartType === id
-                      ? isGameMode ? 'bg-[#101828] text-[#4D8EF0]' : 'bg-white/10 text-white'
-                      : 'text-zinc-600 hover:text-zinc-400'
+                  className={`relative p-2.5 rounded-full transition-colors duration-500 ${
+                    chartType === id ? 'text-[#2B3A06]' : 'text-[color:var(--gm-muted)] hover:text-[color:var(--gm-ink)]'
                   }`} data-testid={`chart-${id}`}>
-                  <Icon className="w-4 h-4" />
+                  {chartType === id && <motion.span layoutId="progress-chart-pill" className="absolute inset-0 rounded-full bg-[#D4F36B]" transition={SPRING} />}
+                  <Icon className="relative w-5 h-5" />
                 </button>
               ))}
             </div>
 
             {/* Chart */}
-            <div className="rounded-2xl border border-[#1A2438] bg-[#0C1220] p-4 sm:p-6" data-testid="progress-chart">
+            <div className="rounded-2xl bg-[color:var(--gm-card)] p-4 sm:p-6" data-testid="progress-chart">
               <AnimatePresence mode="wait">
                 <motion.div key={chartType}
-                  initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25, ease: 'easeInOut' }}>
-                  <ChartRenderer type={chartType} data={chartData} />
+                  initial={{ opacity: 0, scale: 0.94, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: -8 }} transition={{ duration: 0.5, ease: EASE }}>
+                  <ChartRenderer type={chartType} data={chartData} showXp={showXp} />
                 </motion.div>
               </AnimatePresence>
             </div>
+            {range === 'daily' && data?.slotsApprox && (
+              <p className="mt-3 text-xs text-[color:var(--gm-muted)]" data-testid="slot-note">
+                Time-of-day bars use each habit's base rewards; boosts and level-up bonuses are only in the totals above.
+              </p>
+            )}
           </>
         )}
       </div>
@@ -207,51 +244,74 @@ export default function ProgressPage() {
   );
 }
 
-function StatCard({ icon, value, label, color }) {
+function StatCard({ icon, value, label, tone }) {
   return (
-    <div className="rounded-2xl border border-[#1A2438] bg-[#0C1220] p-4 sm:p-5 text-center" data-testid={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}>
-      <div className="flex justify-center mb-2" style={{ color }}>{icon}</div>
-      <p className="text-2xl sm:text-3xl font-bold text-white font-['Satoshi']">{value}</p>
-      <p className="text-xs sm:text-sm text-zinc-500 mt-1">{label}</p>
+    <div className="rounded-2xl p-4 sm:p-5 text-center" style={{ backgroundColor: tone.surface }} data-testid={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}>
+      <div className="flex justify-center mb-2" style={{ color: tone.ink }}>{icon}</div>
+      <p className="text-3xl sm:text-4xl font-display font-black leading-none tracking-[-0.02em] tabular-nums" style={{ color: tone.ink }}>{value}</p>
+      <p className="mt-2 font-label text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.08em]" style={{ color: tone.ink, opacity: 0.72 }}>{label}</p>
     </div>
   );
 }
 
-const TOOLTIP_STYLE = {
-  contentStyle: { backgroundColor: '#0C1220', border: '1px solid #1A2438', borderRadius: '8px', color: '#fff', fontSize: '12px' },
-};
-
-function xAxisProps() {
+function xAxisProps(c) {
   // Every category has few enough ticks (3 daily / 7 weekly / 6 monthly) to show all labels
-  return { dataKey: 'name', stroke: '#52525B', fontSize: 11, tickLine: false, axisLine: false, interval: 0 };
+  return {
+    dataKey: 'name',
+    stroke: c.muted,
+    tick: { fill: c.muted, fontSize: 11, fontFamily: 'Figtree, sans-serif' },
+    tickLine: false,
+    axisLine: false,
+    interval: 0,
+  };
+}
+
+function yAxisProps(c) {
+  return {
+    stroke: c.muted,
+    tick: { fill: c.muted, fontSize: 11, fontFamily: 'Figtree, sans-serif' },
+    tickLine: false,
+    axisLine: false,
+    allowDecimals: false,
+  };
+}
+
+function tooltipProps(c) {
+  return {
+    contentStyle: { background: c.card, border: 'none', borderRadius: 12, color: c.ink, boxShadow: 'none' },
+    labelStyle: { color: c.muted, fontFamily: 'Figtree, sans-serif', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em' },
+    itemStyle: { color: c.ink },
+    cursor: { fill: c.track, opacity: 0.4 },
+  };
 }
 
 function EmptyChart() {
   return (
     <div className="flex flex-col items-center justify-center text-center" style={{ height: 260 }} data-testid="chart-empty">
-      <p className="text-sm text-zinc-400">No activity in this period yet</p>
-      <p className="text-xs text-zinc-600 mt-1">Complete habits to see your progress here.</p>
+      <p className="text-sm text-[color:var(--gm-muted)]">No activity in this period yet</p>
+      <p className="text-xs text-[color:var(--gm-muted)] opacity-70 mt-1">Complete habits to see your progress here.</p>
     </div>
   );
 }
 
-function yAxisProps() {
-  return { stroke: '#52525B', fontSize: 11, tickLine: false, axisLine: false, allowDecimals: false };
-}
-
-function ChartRenderer({ type, data }) {
+function ChartRenderer({ type, data, showXp = true }) {
   const height = 260;
-  const xProps = xAxisProps();
-  const yProps = yAxisProps();
+  const c = themedChartColors();
+  const xProps = xAxisProps(c);
+  const yProps = yAxisProps(c);
+  const tProps = tooltipProps(c);
 
-  const hasData = Array.isArray(data) && data.some(d => (d.xp || 0) + (d.gems || 0) + (d.tasks || 0) > 0);
+  // Data marks use the fixed metric identity (matches the stat tiles).
+  const XP = METRIC.xp.surface, GEMS = METRIC.gems.surface, TASKS = METRIC.tasks.surface;
+
+  const hasData = Array.isArray(data) && data.some(d => (showXp ? (d.xp || 0) : 0) + (d.gems || 0) + (d.tasks || 0) > 0);
   if (!hasData) return <EmptyChart />;
 
   if (type === 'pie') {
     const pieData = [
-      { name: 'Gems', value: data.reduce((s, d) => s + d.gems, 0), fill: COLORS.gems },
-      { name: 'XP', value: data.reduce((s, d) => s + d.xp, 0), fill: COLORS.xp },
-      { name: 'Tasks', value: data.reduce((s, d) => s + d.tasks, 0), fill: COLORS.tasks },
+      { name: 'Gems', value: data.reduce((s, d) => s + d.gems, 0), fill: GEMS },
+      ...(showXp ? [{ name: 'XP', value: data.reduce((s, d) => s + d.xp, 0), fill: XP }] : []),
+      { name: 'Tasks', value: data.reduce((s, d) => s + d.tasks, 0), fill: TASKS },
     ].filter(d => d.value > 0);
     return (
       <ResponsiveContainer width="100%" height={height}>
@@ -259,7 +319,7 @@ function ChartRenderer({ type, data }) {
           <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, value }) => `${name}: ${value}`}>
             {pieData.map((e, i) => <Cell key={i} fill={e.fill} />)}
           </Pie>
-          <Tooltip {...TOOLTIP_STYLE} />
+          <Tooltip {...tProps} />
         </PieChart>
       </ResponsiveContainer>
     );
@@ -269,13 +329,13 @@ function ChartRenderer({ type, data }) {
     return (
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1A2438" />
+          <CartesianGrid strokeDasharray="3 3" stroke={c.track} />
           <XAxis {...xProps} />
           <YAxis {...yProps} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Line type="monotone" dataKey="xp" stroke={COLORS.xp} strokeWidth={2} dot={{ r: 3 }} name="XP" />
-          <Line type="monotone" dataKey="gems" stroke={COLORS.gems} strokeWidth={2} dot={{ r: 3 }} name="Gems" />
-          <Line type="monotone" dataKey="tasks" stroke={COLORS.tasks} strokeWidth={2} dot={{ r: 3 }} name="Tasks" />
+          <Tooltip {...tProps} />
+          {showXp && <Line type="monotone" dataKey="xp" stroke={XP} strokeWidth={2} dot={{ fill: XP, r: 3 }} activeDot={{ r: 5 }} name="XP" />}
+          <Line type="monotone" dataKey="gems" stroke={GEMS} strokeWidth={2} dot={{ fill: GEMS, r: 3 }} activeDot={{ r: 5 }} name="Gems" />
+          <Line type="monotone" dataKey="tasks" stroke={TASKS} strokeWidth={2} dot={{ fill: TASKS, r: 3 }} activeDot={{ r: 5 }} name="Tasks" />
         </LineChart>
       </ResponsiveContainer>
     );
@@ -285,13 +345,27 @@ function ChartRenderer({ type, data }) {
     return (
       <ResponsiveContainer width="100%" height={height}>
         <AreaChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1A2438" />
+          <defs>
+            <linearGradient id="areaXp" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={XP} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={XP} stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="areaGems" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={GEMS} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={GEMS} stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="areaTasks" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={TASKS} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={TASKS} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke={c.track} />
           <XAxis {...xProps} />
           <YAxis {...yProps} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Area type="monotone" dataKey="xp" fill={COLORS.xp + '30'} stroke={COLORS.xp} strokeWidth={2} name="XP" />
-          <Area type="monotone" dataKey="gems" fill={COLORS.gems + '30'} stroke={COLORS.gems} strokeWidth={2} name="Gems" />
-          <Area type="monotone" dataKey="tasks" fill={COLORS.tasks + '30'} stroke={COLORS.tasks} strokeWidth={2} name="Tasks" />
+          <Tooltip {...tProps} />
+          {showXp && <Area type="monotone" dataKey="xp" fill="url(#areaXp)" stroke={XP} strokeWidth={2} name="XP" />}
+          <Area type="monotone" dataKey="gems" fill="url(#areaGems)" stroke={GEMS} strokeWidth={2} name="Gems" />
+          <Area type="monotone" dataKey="tasks" fill="url(#areaTasks)" stroke={TASKS} strokeWidth={2} name="Tasks" />
         </AreaChart>
       </ResponsiveContainer>
     );
@@ -303,10 +377,10 @@ function ChartRenderer({ type, data }) {
         <BarChart data={data} barCategoryGap="20%">
           <XAxis {...xProps} />
           <YAxis {...yProps} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Bar dataKey="xp" fill={COLORS.xp} radius={[3, 3, 0, 0]} name="XP" />
-          <Bar dataKey="gems" fill={COLORS.gems} radius={[3, 3, 0, 0]} name="Gems" />
-          <Bar dataKey="tasks" fill={COLORS.tasks} radius={[3, 3, 0, 0]} name="Tasks" />
+          <Tooltip {...tProps} />
+          {showXp && <Bar dataKey="xp" fill={XP} radius={[8, 8, 0, 0]} name="XP" />}
+          <Bar dataKey="gems" fill={GEMS} radius={[8, 8, 0, 0]} name="Gems" />
+          <Bar dataKey="tasks" fill={TASKS} radius={[8, 8, 0, 0]} name="Tasks" />
         </BarChart>
       </ResponsiveContainer>
     );
@@ -318,10 +392,10 @@ function ChartRenderer({ type, data }) {
       <BarChart data={data}>
         <XAxis {...xProps} />
         <YAxis {...yProps} />
-        <Tooltip {...TOOLTIP_STYLE} />
-        <Bar dataKey="xp" fill={COLORS.xp} radius={[3, 3, 0, 0]} name="XP" />
-        <Bar dataKey="gems" fill={COLORS.gems} radius={[3, 3, 0, 0]} name="Gems" />
-        <Bar dataKey="tasks" fill={COLORS.tasks} radius={[3, 3, 0, 0]} name="Tasks" />
+        <Tooltip {...tProps} />
+        {showXp && <Bar dataKey="xp" fill={XP} radius={[8, 8, 0, 0]} name="XP" />}
+        <Bar dataKey="gems" fill={GEMS} radius={[8, 8, 0, 0]} name="Gems" />
+        <Bar dataKey="tasks" fill={TASKS} radius={[8, 8, 0, 0]} name="Tasks" />
       </BarChart>
     </ResponsiveContainer>
   );

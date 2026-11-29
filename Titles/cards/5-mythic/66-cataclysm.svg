@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400"><style>@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@600;700;800&display=swap');</style>
+<rect width="640" height="400" rx="36" fill="#141416"/>
+<text x="40" y="64" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="22" fill="#FFFFFF">Mythic title</text>
+<text x="600" y="64" text-anchor="end" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="20" fill="#FFFFFF" opacity="0.55">No. 66 / 69</text>
+<circle cx="162" cy="222" r="104" fill="#D4F36B"/>
+<g transform="translate(108.68 168.68) scale(2.2216666666666667)" fill="none" stroke="#2B3A06" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4l4.4 11.3 11.2-4.9-4.9 11.2L46 24l-11.3 2.4 4.9 11.2-11.2-4.9L24 44l-4.4-11.3-11.2 4.9 4.9-11.2L2 24l11.3-2.4-4.9-11.2 11.2 4.9z"/><path d="M20 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></g>
+<text x="304" y="205.0" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="57.3" letter-spacing="-0.02em" fill="#FFFFFF">Cataclysm</text>
+<text x="304" y="245.0" font-family="'Figtree', Arial, sans-serif" font-weight="700" font-size="21" fill="#FFFFFF" opacity="0.72">Phase Box pull</text>
+<text x="40" y="356" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="-0.02em" fill="#FFFFFF" opacity="0.5">Phase</text>
+<rect x="540" y="322" width="9" height="38" rx="4.5" fill="#D4F36B"/><rect x="554" y="322" width="9" height="38" rx="4.5" fill="#FFD25E"/><rect x="568" y="322" width="9" height="38" rx="4.5" fill="#FF9F82"/><rect x="582" y="322" width="9" height="38" rx="4.5" fill="#9DD3F7"/><rect x="596" y="322" width="9" height="38" rx="4.5" fill="#F6B3CE"/>
+</svg>

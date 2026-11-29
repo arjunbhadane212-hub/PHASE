@@ -103,3 +103,8 @@ credentials.json
 
 # Claude Code local (machine-specific) settings
 .claude/settings.local.json
+
+# Scratch / working files (not part of the app)
+_push_tmp/
+Claude outputs/
+FOCUS_MODE_HOME_PROMPT.md

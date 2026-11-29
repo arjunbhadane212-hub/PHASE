@@ -1,401 +1,221 @@
 // =============================================================================
-// BoxOpening — full-screen choreographed opening sequence (no particles, no
-// stock VFX). 5 states: ANTICIPATION → BUILDUP → CRACK → REVEAL → SETTLE.
+// BoxOpening (v7).
+//   CHARGE   tap 3x to pry the parcel open. Each tap lifts the lid, widens the
+//            seam and lets a column of the tier's light rise; the final tap
+//            blows the lid off and the box lifts away. (This is the calmer
+//            pre-cinematic open the user preferred -- no shatter, no hard flash.)
+//   WALK     items walk out one at a time, WORST FIRST so the best pull is the
+//            finale. Every item plays its own walkout (components/boxopen/Walkout)
+//            and waits for a tap.
+//   SUMMARY  everything you got, best first, then Continue.
+//
+// Visual language: solid fills, hard edges, type. No glow, no blur, no radial.
 // =============================================================================
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Gem, Star } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Gem } from './icons';
 import { soundEngine } from '../utils/SoundEngine';
+import PhaseBoxArt, { tierFor } from './PhaseBoxArt';
+import Walkout from './boxopen/Walkout';
+import { tierOf, kindOf, displayName, MiniArt, KIND_LABEL } from './boxopen/Hero';
+import { useShake, usePrefersCalm } from './boxopen/fx';
 
-const TIER_COLOR = {
-  common: '#FFFFFF',
-  rare:   '#3B82F6',
-  ultra:  '#BFD9FF',
-};
+const STAGE_BG = '#0E1012';
+const CRACKS_NEEDED = 3;
+const FONT_DISPLAY = "'Bricolage Grotesque', sans-serif";
+const FONT_MONO = "'Bricolage Grotesque', sans-serif";
+const haptic = (p) => { try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
 
-const haptic = (pattern) => {
-  try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
-};
-
-// ---------- Big animated box illustration (matches header/modal SVG) ----------
-function BigBox({ boxId, state, onClick }) {
-  // Tier intensity drives blue saturation
-  const intensity = boxId === 'phase' ? 1.0 : boxId === 'delta' ? 0.85 : 0.6;
-  const lid = `rgba(77, 142, 240, ${0.55 + intensity * 0.35})`;
-  const body = `rgba(27, 106, 228, ${0.18 + intensity * 0.22})`;
-  const stroke = `rgba(77, 142, 240, ${0.7 + intensity * 0.3})`;
-
-  // State 1: idle bob @ scale 0.7
-  // State 2: scale to 1.0, then shake (driven by .box-shake class)
-  // State 3: hold visible (crack overlay handles the rest)
-  // State 4: split + fade out
-
-  const scale = state === 'anticipation' ? 0.7 : 1.0;
-  const showHalves = state === 'reveal';
-  const isShaking = state === 'buildup';
-  const isInteractive = state === 'anticipation';
-  const fadeBox = state === 'reveal';
-
-  return (
-    <motion.div
-      onClick={isInteractive ? onClick : undefined}
-      role={isInteractive ? 'button' : undefined}
-      tabIndex={isInteractive ? 0 : -1}
-      onKeyDown={(e) => { if (isInteractive && (e.key === 'Enter' || e.key === ' ')) onClick?.(); }}
-      animate={{
-        scale,
-        y: state === 'anticipation' ? [0, -4, 0] : 0,
-      }}
-      transition={
-        state === 'anticipation'
-          ? { scale: { duration: 0.4 }, y: { duration: 1.5, repeat: Infinity, ease: 'easeInOut' } }
-          : { duration: 0.4, ease: [0.34, 1.56, 0.64, 1] /* slight overshoot */ }
-      }
-      className={`relative ${isShaking ? 'box-shake' : ''} ${isInteractive ? 'cursor-pointer select-none' : ''}`}
-      style={{
-        width: 'min(64vw, 280px)',
-        height: 'min(64vw, 280px)',
-        filter: `drop-shadow(0 0 ${state === 'buildup' ? 48 : 32}px rgba(59, 130, 246, ${0.3 + intensity * 0.3}))`,
-        willChange: 'transform, filter',
-      }}
-      data-testid="opening-box"
-    >
-      {/* Circuit-trace outline that powers on during BUILDUP */}
-      <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full pointer-events-none">
-        <path
-          d="M20 50 L60 35 L100 50 L100 95 L60 110 L20 95 Z"
-          fill="none"
-          stroke="#3B82F6"
-          strokeWidth={state === 'buildup' || state === 'crack' ? 1.8 : 0}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          pathLength="1"
-          style={{
-            strokeDasharray: 1,
-            strokeDashoffset: state === 'buildup' || state === 'crack' || state === 'reveal' ? 0 : 1,
-            transition: 'stroke-dashoffset 0.4s ease-out, stroke-width 0.2s ease-out',
-            filter: 'drop-shadow(0 0 6px rgba(59,130,246,0.7))',
-          }}
-        />
-      </svg>
-
-      {/* Box body — two halves so we can split them in REVEAL */}
-      <motion.svg
-        viewBox="0 0 120 120"
-        className="absolute inset-0 w-full h-full"
-        animate={{ opacity: fadeBox ? 0 : 1 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`opening-box-grad-${boxId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={body} />
-            <stop offset="100%" stopColor="rgba(10,14,20,0.95)" />
-          </linearGradient>
-        </defs>
-
-        {/* Left half (translates left in reveal) */}
-        <motion.g animate={{ x: showHalves ? -22 : 0, opacity: showHalves ? 0 : 1 }} transition={{ duration: 0.55, ease: 'easeOut' }}>
-          <path
-            d="M20 50 L60 35 L60 65 L60 110 L20 95 Z"
-            fill={`url(#opening-box-grad-${boxId})`}
-            stroke={stroke}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path d="M20 50 L60 35 L60 65 Z" fill={lid} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
-        </motion.g>
-
-        {/* Right half */}
-        <motion.g animate={{ x: showHalves ? 22 : 0, opacity: showHalves ? 0 : 1 }} transition={{ duration: 0.55, ease: 'easeOut' }}>
-          <path
-            d="M60 35 L100 50 L100 95 L60 110 L60 65 Z"
-            fill={`url(#opening-box-grad-${boxId})`}
-            stroke={stroke}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path d="M60 35 L100 50 L60 65 Z" fill={lid} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
-        </motion.g>
-
-        {/* Center seam highlight */}
-        <line x1="60" y1="35" x2="60" y2="110" stroke={stroke} strokeWidth="1" opacity="0.5" />
-
-        {/* Linear directional crack with one branch — appears during CRACK */}
-        {(state === 'crack' || state === 'reveal') && (
-          <g style={{ filter: 'drop-shadow(0 0 6px rgba(191,217,255,0.9))' }}>
-            <path
-              d="M60 38 L58 55 L62 70 L57 88 L60 108"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              pathLength="1"
-              style={{
-                strokeDasharray: 1,
-                strokeDashoffset: state === 'crack' || state === 'reveal' ? 0 : 1,
-                animation: 'crack-trace 0.22s ease-out forwards',
-              }}
-            />
-            {/* Single branch near the end */}
-            <path
-              d="M57 88 L48 96"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="1"
-              strokeLinecap="round"
-              pathLength="1"
-              style={{
-                strokeDasharray: 1,
-                strokeDashoffset: state === 'crack' || state === 'reveal' ? 0 : 1,
-                animation: 'crack-trace 0.12s ease-out 0.18s forwards',
-              }}
-            />
-          </g>
-        )}
-      </motion.svg>
-
-      {/* Anticipation prompt */}
-      {isInteractive && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6, duration: 0.4 }}
-          className="absolute left-1/2 -translate-x-1/2 -bottom-12 text-[11px] uppercase tracking-[0.22em] text-zinc-400 whitespace-nowrap"
-          data-testid="opening-tap-prompt"
-        >
-          Tap to open
-        </motion.div>
-      )}
-    </motion.div>
-  );
-}
-
-// ---------- Single reward card revealed after the crack ----------
-function RewardCard({ item, index, totalCount }) {
-  const isUR = item.tier === 'ultra';
-  const isRare = item.tier === 'rare';
-  const tierColor = TIER_COLOR[item.tier];
-  const tierLabel = item.tier === 'common' ? 'COMMON' : isRare ? 'RARE' : 'ULTRA-RARE';
-
-  // Stagger: 0.15s between each
-  const delay = index * 0.15;
-
-  // UR-only flourish: lift + 5° tilt then settle. Run once at the end of the
-  // entrance overshoot.
-  const flourishKeyframes = isUR
-    ? { y: [0, -10, -8, 0], rotateZ: [0, 5, -2, 0], rotateX: [0, 4, -2, 0] }
-    : undefined;
-
-  return (
-    <motion.div
-      initial={{ scale: 0.8, opacity: 0, y: 30 }}
-      animate={{
-        scale: [0.8, 1.05, 1.0],
-        opacity: 1,
-        y: 0,
-        ...flourishKeyframes,
-      }}
-      transition={{
-        delay,
-        duration: isUR ? 1.0 : 0.45,
-        times: isUR ? [0, 0.25, 0.4, 0.6, 0.8, 1] : [0, 0.6, 1],
-        ease: 'easeOut',
-      }}
-      onAnimationStart={() => {
-        // UR haptic flourish: stronger pattern fires per UR card
-        if (isUR) {
-          setTimeout(() => {
-            haptic([30, 40, 60]);
-            soundEngine.urFlourish?.();
-          }, delay * 1000 + 200);
-        }
-      }}
-      style={{
-        background: '#0A0E14',
-        border: `1.5px solid ${isUR ? tierColor : isRare ? tierColor : 'rgba(255,255,255,0.18)'}`,
-        borderRadius: 16,
-        boxShadow: isUR
-          ? '0 0 32px rgba(191, 217, 255, 0.45), inset 0 0 24px rgba(59, 130, 246, 0.18)'
-          : isRare
-          ? '0 0 20px rgba(59, 130, 246, 0.32), inset 0 0 16px rgba(59, 130, 246, 0.1)'
-          : '0 0 14px rgba(255, 255, 255, 0.06)',
-        transformStyle: 'preserve-3d',
-      }}
-      className="relative w-full px-3 py-4 flex flex-col items-center"
-      data-testid={`reward-card-${index}`}
-    >
-      {/* Rarity tag pill in corner */}
-      <div
-        className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md"
-        style={{
-          background: 'rgba(0,0,0,0.55)',
-          border: `1px solid ${tierColor}55`,
-        }}
-      >
-        <span
-          className={`text-[8px] font-black uppercase tracking-[0.18em] ${isUR ? 'ur-pulse-text' : ''}`}
-          style={{ color: tierColor, letterSpacing: '0.18em' }}
-        >
-          {tierLabel}
-        </span>
-      </div>
-
-      {/* Icon */}
-      <div className="w-10 h-10 mb-2 flex items-center justify-center">
-        <RewardIcon item={item} color={tierColor} />
-      </div>
-
-      {/* Name */}
-      <p
-        className={`text-[12px] font-bold text-center leading-tight ${isUR ? 'ur-pulse-text' : ''}`}
-        style={{ color: tierColor }}
-      >
-        {item.type === 'gems' && item.amount ? `+${item.amount} Gems` : item.name}
-        {item.shared && item.tier_tag && (
-          <span className="block mt-1 text-[8px] tracking-[0.2em] text-zinc-500 font-bold">
-            {item.tier_tag} DROP
-          </span>
-        )}
-      </p>
-    </motion.div>
-  );
-}
-
-// ---------- Reward type icon (small, controlled SVG/Lucide) ----------
-function RewardIcon({ item, color }) {
-  if (item.type === 'gems') return <Gem className="w-7 h-7" style={{ color }} strokeWidth={2.2} />;
-  if (item.tier === 'ultra') return <Star className="w-7 h-7" style={{ color }} fill={color} strokeWidth={0} />;
-  // Generic mini box-shape for other types
-  return (
-    <svg viewBox="0 0 24 24" className="w-7 h-7" aria-hidden="true">
-      <path
-        d="M4 9 L12 5 L20 9 L20 18 L12 22 L4 18 Z M4 9 L12 13 L20 9 M12 13 L12 22"
-        fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"
-        style={{ filter: `drop-shadow(0 0 3px ${color}55)` }}
-      />
-    </svg>
-  );
-}
-
-// =============================================================================
-// Main BoxOpening component
 // =============================================================================
 export default function BoxOpening({ boxId, rolledItems, onContinue }) {
-  // Possible states
-  const [state, setState] = useState('anticipation'); // anticipation | buildup | crack | reveal | settle
-  const [flashOn, setFlashOn] = useState(false);
+  const calm = usePrefersCalm();
+  const t = tierFor(boxId);
 
-  // Compute highest tier in drops for flash intensity
-  const highestTier = useMemo(() => {
-    const order = { common: 0, rare: 1, ultra: 2 };
-    return rolledItems.reduce((acc, it) => (order[it.tier] > order[acc] ? it.tier : acc), 'common');
-  }, [rolledItems]);
+  // worst first, so the best pull is the finale
+  const walkItems = useMemo(
+    () => [...(rolledItems || [])].sort((a, b) => tierOf(a.tier).level - tierOf(b.tier).level),
+    [rolledItems],
+  );
+  const summaryItems = useMemo(() => [...walkItems].reverse(), [walkItems]);
 
-  // Reveal allows Continue once stagger completes
+  const [phase, setPhase] = useState('charge'); // charge | walk | summary
+  const [charge, setCharge] = useState(0);
+  const [opened, setOpened] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const { controls, shake } = useShake(calm);
+
+  const alive = useRef(true);
+  const timers = useRef([]);
   useEffect(() => {
-    if (state === 'reveal') {
-      const finalDelay = rolledItems.length * 150 + 1100; // last card + UR flourish
-      const t = setTimeout(() => setState('settle'), finalDelay);
-      return () => clearTimeout(t);
+    alive.current = true;
+    const list = timers.current;
+    return () => { alive.current = false; list.forEach(clearTimeout); };
+  }, []);
+  const at = (ms, fn) => { const id = setTimeout(() => { if (alive.current) fn(); }, ms); timers.current.push(id); };
+
+  const boxPx = typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.76, 320) : 320;
+
+  const onTap = useCallback(() => {
+    if (phase !== 'charge' || opened) return;
+    const next = charge + 1;
+    setCharge(next);
+    soundEngine.boxTap?.(next - 1);
+    shake(next >= CRACKS_NEEDED ? 10 : 6);
+    if (next >= CRACKS_NEEDED) {
+      setOpened(true);
+      soundEngine.boxOpen?.();
+      haptic([60, 30, 120]);
+      at(620, () => setPhase(walkItems.length ? 'walk' : 'summary'));
+    } else {
+      haptic([30]);
     }
-  }, [state, rolledItems.length]);
+  }, [phase, opened, charge, walkItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const beginOpen = useCallback(() => {
-    if (state !== 'anticipation') return;
-    soundEngine.boxRise?.();
-    setState('buildup');
+  const nextWalk = useCallback(() => {
+    setIdx((i) => {
+      if (i + 1 < walkItems.length) return i + 1;
+      setPhase('summary');
+      return i;
+    });
+  }, [walkItems.length]);
 
-    // Buildup → Crack (0.8s)
-    setTimeout(() => {
-      soundEngine.boxCrack?.();
-      haptic(highestTier === 'ultra' ? [60, 30, 120] : [40]);
-      setFlashOn(true);
-      setState('crack');
-
-      // Flash hold: 0.15s common/rare, 0.3s UR
-      const flashHold = highestTier === 'ultra' ? 300 : 150;
-      setTimeout(() => setFlashOn(false), flashHold);
-
-      // Crack → Reveal (0.3s)
-      setTimeout(() => setState('reveal'), 300);
-    }, 800);
-  }, [state, highestTier]);
-
-  const flashColor = highestTier === 'ultra'
-    ? 'rgba(191, 217, 255, 0.95)'
-    : 'rgba(220, 231, 250, 0.7)';
+  const lidLift = opened ? 1.9 : charge * 0.34;   // lid pries up per tap, blows off on open
+  const lidSpin = opened ? -22 : 0;
+  const beam = opened ? 1 : charge * 0.32;         // rising light column intensity
+  const prompt = charge === 0 ? 'TAP TO OPEN' : charge === 1 ? 'AGAIN' : 'ONE MORE';
+  const best = summaryItems[0];
+  const totalRefund = walkItems.reduce((s, it) => s + (it.duplicate ? (it.refund || 0) : 0), 0);
 
   return createPortal(
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center"
-      style={{
-        background: 'radial-gradient(ellipse at center, #0A0E14 0%, #000000 80%)',
-      }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+      className="fixed inset-0 z-[9999] overflow-hidden"
+      style={{ background: STAGE_BG }}
+      role="dialog" aria-modal="true" aria-label="Opening box"
       data-testid="box-opening-screen"
     >
-      {/* Rarity-tiered flash overlay */}
-      <AnimatePresence>
-        {flashOn && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.08 }}
-            className="absolute inset-0 pointer-events-none z-50"
-            style={{ background: flashColor, mixBlendMode: 'screen' }}
-            data-testid="rarity-flash"
-          />
-        )}
-      </AnimatePresence>
+      {/* ---------------------------- CHARGE ---------------------------- */}
+      {phase === 'charge' && (
+        <motion.div className="absolute inset-0 flex flex-col items-center justify-center" animate={controls}>
+          <div className="relative flex items-center justify-center" style={{ width: boxPx, height: boxPx }}>
+            {/* rising light column from the lid seam (flat solid bar, no blur) */}
+            <motion.div
+              className="absolute pointer-events-none"
+              style={{ width: opened ? 8 : 4, height: '150%', top: '-42%', background: t.accent }}
+              animate={{ opacity: beam, scaleY: opened ? [1, 1.25] : 1 }}
+              transition={{ duration: opened ? 0.6 : 0.3 }}
+            />
+            {/* floor shadow: flat tonal slab */}
+            <div className="absolute left-1/2" style={{ bottom: '2%', width: '60%', height: 14, marginLeft: '-30%', background: '#090B0D', borderRadius: 999 }} />
 
-      {/* States 1-3: box centered */}
-      {(state === 'anticipation' || state === 'buildup' || state === 'crack') && (
-        <BigBox boxId={boxId} state={state} onClick={beginOpen} />
-      )}
-
-      {/* State 4-5: reward grid */}
-      {(state === 'reveal' || state === 'settle') && (
-        <div className="w-full max-w-md px-6 flex flex-col items-center justify-center" data-testid="rewards-grid">
-          <div
-            className={`grid w-full ${rolledItems.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
-            style={{ gap: 12 }}
-          >
-            {rolledItems.map((it, i) => (
-              <RewardCard key={i} item={it} index={i} totalCount={rolledItems.length} />
-            ))}
+            {/* the box */}
+            <motion.div
+              onClick={onTap} role="button" tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onTap(); }}
+              className="relative cursor-pointer select-none w-full h-full"
+              animate={opened ? { scale: [1, 1.06, 1.16], opacity: [1, 1, 0] } : { scale: 1 }}
+              transition={opened ? { duration: 0.6, ease: 'easeIn' } : { type: 'spring', stiffness: 420, damping: 16 }}
+              key={opened ? 'open' : 'closed'}
+              data-testid="opening-box"
+            >
+              <PhaseBoxArt tier={boxId} className="w-full h-full" lidLift={lidLift} lidSpin={lidSpin} />
+            </motion.div>
           </div>
 
-          {/* Continue button — appears only after settle */}
-          <AnimatePresence>
-            {state === 'settle' && (
-              <motion.button
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
-                onClick={onContinue}
-                className="mt-8 px-10 py-3 rounded-2xl font-bold text-sm transition-transform active:scale-[0.97]"
-                style={{
-                  background: 'linear-gradient(180deg, #2C7BFF 0%, #1B6AE4 100%)',
-                  color: '#FFFFFF',
-                  boxShadow: '0 0 24px rgba(59, 130, 246, 0.35)',
-                  letterSpacing: '0.08em',
-                }}
-                data-testid="opening-continue-btn"
-              >
-                Continue
-              </motion.button>
+          {/* prompt + hit pips */}
+          {!opened && (
+            <div className="flex flex-col items-center" style={{ marginTop: 44, gap: 14 }}>
+              <motion.div key={prompt} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                style={{ fontFamily: FONT_MONO, fontWeight: 700, fontSize: 12, letterSpacing: '0.3em', color: charge ? t.accent : 'rgba(244,245,242,0.55)' }}
+                data-testid="opening-tap-prompt">
+                {prompt}
+              </motion.div>
+              <div className="flex gap-2">
+                {Array.from({ length: CRACKS_NEEDED }).map((_, i) => (
+                  <div key={i} style={{ width: 22, height: 4, background: i < charge ? t.accent : '#2E3235' }} />
+                ))}
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* ---------------------------- WALK ---------------------------- */}
+      {phase === 'walk' && walkItems[idx] && (
+        <>
+          <Walkout key={idx} item={walkItems[idx]} index={idx} total={walkItems.length} calm={calm} onDone={nextWalk} />
+          <button
+            onClick={(e) => { e.stopPropagation(); setPhase('summary'); }}
+            className="absolute"
+            style={{ top: 14, right: 14, zIndex: 200, fontFamily: FONT_MONO, fontWeight: 700, fontSize: 10, letterSpacing: '0.2em', color: '#9BA09C', background: 'rgba(14,16,18,0.7)', border: '1px solid #2E3235', borderRadius: 999, padding: '6px 12px' }}
+            data-testid="opening-skip-btn"
+          >
+            SKIP
+          </button>
+        </>
+      )}
+
+      {/* ---------------------------- SUMMARY ---------------------------- */}
+      {phase === 'summary' && (
+        <div className="absolute inset-0 overflow-y-auto" data-testid="rewards-grid">
+          <div className="min-h-full flex flex-col items-center justify-center px-5 py-10 mx-auto" style={{ maxWidth: 460 }}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              style={{ fontFamily: FONT_MONO, fontWeight: 700, fontSize: 11, letterSpacing: '0.28em', color: best ? tierOf(best.tier).color : '#9BA09C' }}>
+              {(t.label || '').toUpperCase()} &middot; {summaryItems.length} {summaryItems.length === 1 ? 'ITEM' : 'ITEMS'}
+            </motion.div>
+            <motion.h2
+              initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.3, ease: [0.2, 0.9, 0.2, 1] }}
+              style={{ fontFamily: FONT_DISPLAY, fontWeight: 900, fontSize: 44, lineHeight: 0.95, letterSpacing: '-0.02em', textTransform: 'uppercase', color: '#F4F5F2', margin: '10px 0 22px', textAlign: 'center' }}>
+              {best && tierOf(best.tier).level >= 2 ? `${tierOf(best.tier).label} PULL` : 'YOU GOT'}
+            </motion.h2>
+
+            <div className="w-full flex flex-col" style={{ gap: 10 }}>
+              {summaryItems.map((it, i) => {
+                const T = tierOf(it.tier);
+                return (
+                  <motion.div
+                    key={i}
+                    initial={{ x: -26, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
+                    transition={{ delay: 0.12 + i * 0.09, duration: 0.28, ease: [0.2, 0.9, 0.2, 1] }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#1F2123', borderRadius: 18, padding: 12, borderLeft: `4px solid ${T.color}` }}
+                  >
+                    <MiniArt item={it} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 800, fontSize: 17, color: '#F4F5F2', textTransform: 'uppercase', letterSpacing: '-0.01em', lineHeight: 1.05, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {displayName(it)}
+                      </div>
+                      <div style={{ fontFamily: FONT_MONO, fontWeight: 700, fontSize: 10, letterSpacing: '0.2em', color: T.color, marginTop: 5 }}>
+                        {T.label} &middot; {KIND_LABEL[kindOf(it)]}
+                      </div>
+                    </div>
+                    <div style={{ fontFamily: FONT_MONO, fontWeight: 700, fontSize: 10, letterSpacing: '0.14em', color: it.duplicate ? '#F4F5F2' : '#9BA09C', display: 'flex', alignItems: 'center', gap: 4, flex: 'none' }}>
+                      {it.duplicate ? <>+{it.refund}<Gem size={11} strokeWidth={2.4} /></> : 'NEW'}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {totalRefund > 0 && (
+              <div style={{ marginTop: 14, fontFamily: FONT_MONO, fontWeight: 700, fontSize: 11, letterSpacing: '0.18em', color: '#9BA09C', display: 'flex', alignItems: 'center', gap: 5 }}>
+                DUPLICATES REFUNDED +{totalRefund}<Gem size={12} strokeWidth={2.4} />
+              </div>
             )}
-          </AnimatePresence>
+
+            <motion.button
+              initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + summaryItems.length * 0.09, duration: 0.3 }}
+              onClick={onContinue}
+              className="active:scale-[0.97] transition-transform"
+              style={{ marginTop: 26, padding: '14px 44px', borderRadius: 16, background: '#D4F36B', color: '#2B3A06', fontFamily: "'Bricolage Grotesque', sans-serif", fontWeight: 700, fontSize: 14, letterSpacing: '0.08em' }}
+              data-testid="opening-continue-btn"
+            >
+              Continue
+            </motion.button>
+          </div>
         </div>
       )}
     </motion.div>,
-    document.body
+    document.body,
   );
 }

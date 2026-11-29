@@ -1,168 +1,187 @@
-import { Gem, Star } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Gem, ChevronRight } from './icons';
+import { EASE } from '../lib/motion';
+import PhaseBoxArt, { tierFor } from './PhaseBoxArt';
+import { tierOdds } from '../data/boxDrops';
 
-// Single source of truth for box data — shared across all shop tabs
+// Static fallback (cost only) until the live box data resolves.
 export const MYSTERY_BOXES = [
-  {
-    id: 'starter',
-    label: 'STARTER',
-    cost: 100,
-    borderOpacity: 0.6,
-    glowOpacity: 0.18,
-    innerGlowOpacity: 0.08,
-    starred: false,
-  },
-  {
-    id: 'delta',
-    label: 'DELTA',
-    cost: 500,
-    borderOpacity: 0.85,
-    glowOpacity: 0.28,
-    innerGlowOpacity: 0.14,
-    starred: false,
-  },
-  {
-    id: 'phase',
-    label: 'PHASE',
-    cost: 2000,
-    borderOpacity: 1.0,
-    glowOpacity: 0.4,
-    innerGlowOpacity: 0.22,
-    starred: true,
-    shimmer: true,
-  },
+  { id: 'starter', label: 'STARTER', cost: 100 },
+  { id: 'delta', label: 'DELTA', cost: 500 },
+  { id: 'phase', label: 'PHASE', cost: 2000, legendary: true },
 ];
 
-// Placeholder box icon — controlled SVG, no stock VFX. Final art will be swapped in.
-function BoxIcon({ tierIntensity = 0.6 }) {
-  const lid = `rgba(77, 142, 240, ${0.55 + tierIntensity * 0.35})`;
-  const body = `rgba(27, 106, 228, ${0.18 + tierIntensity * 0.22})`;
-  const stroke = `rgba(77, 142, 240, ${0.7 + tierIntensity * 0.3})`;
+const IDENTITY = {
+  starter: { name: 'Cosmetic Crate', tag: 'Everyday colours, banners & effects to kit out your profile.' },
+  delta:   { name: 'Rare Vault', tag: 'Rare cosmetics — and where your first titles start dropping.' },
+  phase:   { name: 'Prestige Vault', tag: 'Legendary & mythic only. Where the rarest titles are forged.' },
+};
+
+// Stacked rarity-odds bar built from the real pool.
+function OddsBar({ odds, height = 8 }) {
+  if (!odds?.length) return null;
   return (
-    <svg viewBox="0 0 120 120" className="w-full h-full" aria-hidden="true">
-      <defs>
-        <linearGradient id={`box-grad-${tierIntensity}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={body} />
-          <stop offset="100%" stopColor="rgba(10,14,20,0.95)" />
-        </linearGradient>
-      </defs>
-      {/* Box body */}
-      <path
-        d="M20 50 L60 35 L100 50 L100 95 L60 110 L20 95 Z"
-        fill={`url(#box-grad-${tierIntensity})`}
-        stroke={stroke}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      {/* Box lid top face */}
-      <path
-        d="M20 50 L60 35 L100 50 L60 65 Z"
-        fill={lid}
-        stroke={stroke}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      {/* Center vertical seam */}
-      <line x1="60" y1="65" x2="60" y2="110" stroke={stroke} strokeWidth="1" opacity="0.6" />
-      {/* Subtle ribbon highlight */}
-      <path d="M55 35 L55 65 L65 65 L65 35 Z" fill={`rgba(77, 142, 240, ${0.35 + tierIntensity * 0.25})`} opacity="0.7" />
-      <line x1="60" y1="35" x2="60" y2="65" stroke={stroke} strokeWidth="1" opacity="0.5" />
-    </svg>
-  );
-}
-
-function BoxCard({ box, onOpen }) {
-  const borderColor = `rgba(59, 130, 246, ${box.borderOpacity})`;
-  const outerGlow = `0 0 24px rgba(59, 130, 246, ${box.glowOpacity})`;
-  const innerGlow = `inset 0 0 32px rgba(59, 130, 246, ${box.innerGlowOpacity})`;
-  const tierIntensity = box.borderOpacity; // 0.6, 0.85, 1.0
-
-  return (
-    <div className="flex flex-col items-center gap-2" data-testid={`mystery-box-${box.id}`}>
-      <button
-        onClick={() => onOpen?.(box.id)}
-        className="relative w-full aspect-[2/3] overflow-hidden transition-transform active:scale-[0.97] hover:scale-[1.02]"
-        style={{
-          background: '#0A0E14',
-          border: `1.5px solid ${borderColor}`,
-          borderRadius: '20px',
-          boxShadow: `${outerGlow}, ${innerGlow}`,
-        }}
-        data-testid={`mystery-box-${box.id}-btn`}
-        aria-label={`Open ${box.label} box`}
-      >
-        {/* Inner radial backdrop — controlled, no stock VFX */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: `radial-gradient(ellipse at center 40%, rgba(59, 130, 246, ${0.06 + tierIntensity * 0.08}) 0%, transparent 65%)`,
-          }}
-        />
-
-        {/* Shimmer sweep — only for PHASE tier */}
-        {box.shimmer && (
-          <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ borderRadius: '20px' }}>
-            <div className="phase-shimmer-sweep" />
-          </div>
-        )}
-
-        {/* Box icon centered */}
-        <div className="absolute inset-0 flex items-center justify-center p-[18%] pb-[28%]">
-          <BoxIcon tierIntensity={tierIntensity} />
-        </div>
-
-        {/* Gem-cost pill at bottom */}
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
-          <div
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full"
-            style={{
-              background: 'rgba(10, 14, 20, 0.85)',
-              border: `1px solid rgba(59, 130, 246, ${0.45 + tierIntensity * 0.3})`,
-              backdropFilter: 'blur(6px)',
-            }}
-            data-testid={`mystery-box-${box.id}-cost`}
-          >
-            <Gem className="w-3 h-3 text-[#4D8EF0]" strokeWidth={2.4} />
-            <span className="text-[11px] font-bold text-[#A6C7FF] tabular-nums leading-none">
-              {box.cost}
-            </span>
-          </div>
-        </div>
-      </button>
-
-      {/* Label pill BELOW the box */}
-      <div
-        className="flex items-center gap-1 px-2.5 py-0.5 rounded-md"
-        style={{
-          background: 'rgba(10, 14, 20, 0.7)',
-          border: `1px solid rgba(59, 130, 246, ${box.borderOpacity * 0.5})`,
-        }}
-      >
-        {box.starred && <Star className="w-2.5 h-2.5 text-[#A6C7FF]" fill="#A6C7FF" strokeWidth={0} />}
-        <span
-          className="text-[11px] font-bold uppercase leading-none"
-          style={{
-            color: '#DCE7FA',
-            letterSpacing: '0.18em',
-          }}
-        >
-          {box.label}
-        </span>
-      </div>
+    <div className="flex w-full overflow-hidden rounded-full" style={{ height }}>
+      {odds.slice().sort((a, b) => a.order - b.order).map((o) => (
+        <div key={o.tier} style={{ width: `${o.pct}%`, background: o.color }} title={`${o.label} ${o.pct.toFixed(0)}%`} />
+      ))}
     </div>
   );
 }
 
-export default function MysteryBoxesHeader({ onOpenBox }) {
+function OddsLegend({ odds }) {
   return (
-    <div
-      className="w-full"
-      style={{ paddingLeft: 16, paddingRight: 16 }}
-      data-testid="mystery-boxes-header"
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {odds.map((o) => (
+        <span key={o.tier} className="flex items-center gap-1.5">
+          <span style={{ width: 7, height: 7, borderRadius: 7, background: o.color }} />
+          <span className="font-label text-[12px] font-bold tabular-nums text-[color:var(--gm-muted)]">
+            {o.label} {o.pct.toFixed(0)}%
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// top-tier item names, for the "chance at" line
+function topPulls(box, n = 2) {
+  if (!box?.pool) return [];
+  const rank = { mythic: 3, legendary: 2, rare: 1, common: 0 };
+  return box.pool.slice().sort((a, z) => (rank[z.tier] - rank[a.tier]) || (z.percent - a.percent)).slice(0, n).map((p) => p.name);
+}
+
+function gemPill(cost, afford) {
+  return (
+    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+      style={{ background: afford ? 'var(--gm-badge)' : 'var(--gm-badge)', opacity: afford ? 1 : 0.6 }}>
+      <Gem className="w-3.5 h-3.5 text-[#D4F36B]" strokeWidth={2.4} />
+      <span className="font-label text-[15px] font-bold tabular-nums text-[color:var(--gm-ink)]">{cost}</span>
+    </div>
+  );
+}
+
+// ---------- Featured vault (Phase) — full width hero ----------
+function FeaturedVault({ box, meta, gems, onOpen }) {
+  const t = tierFor(box.id);
+  const odds = box.pool ? tierOdds(box) : [];
+  const pulls = topPulls(box, 3);
+  const afford = gems >= box.cost;
+  return (
+    <motion.button
+      layoutId={`box-${box.id}`}
+      transition={{ duration: 0.6, ease: EASE }}
+      whileTap={{ scale: 0.97 }}
+      onClick={() => onOpen(box.id)}
+      className="w-full text-left rounded-[24px] bg-[var(--gm-card)] shadow-[var(--gm-shadow-card)] border border-[#D4F36B]/40 hover:border-[#D4F36B]/70 transition-all duration-200 active:scale-[0.99] overflow-hidden"
+      data-testid={`vault-${box.id}`}
     >
-      <div className="grid grid-cols-3" style={{ gap: 12 }}>
-        {MYSTERY_BOXES.map(box => (
-          <BoxCard key={box.id} box={box} onOpen={onOpenBox} />
-        ))}
+      {/* top accent strip */}
+      <div className="h-1 w-full" style={{ background: '#D4F36B' }} />
+      <div className="flex items-stretch gap-4 p-4 sm:p-5">
+        <div className="flex-shrink-0 w-[92px] sm:w-[108px] flex items-center justify-center">
+          <PhaseBoxArt tier={box.id} className="w-full h-full" />
+        </div>
+        <div className="flex-1 min-w-0 flex flex-col">
+          <div className="flex items-center gap-1.5">
+            <span className="font-label text-[12px] font-black uppercase tracking-[0.2em]" style={{ color: t.accent }}>
+              {box.label} · Featured
+            </span>
+          </div>
+          <h3 className="font-display font-black text-[color:var(--gm-ink)] text-lg sm:text-xl leading-tight mt-0.5">
+            {meta.name}
+          </h3>
+          <p className="text-[13px] sm:text-xs text-[color:var(--gm-muted)] leading-snug mt-1 pr-2">{meta.tag}</p>
+
+          <div className="mt-2.5"><OddsBar odds={odds} /></div>
+          <div className="mt-1.5"><OddsLegend odds={odds} /></div>
+
+          {pulls.length > 0 && (
+            <p className="text-[13px] text-[color:var(--gm-muted)] mt-2 truncate">
+              <span className="text-[color:var(--gm-ink)] font-semibold">Chance at:</span> {pulls.join(' · ')}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between mt-3">
+            <span className="font-label text-[12px] uppercase tracking-[0.1em] text-[color:var(--gm-muted)]">
+              Opens {box.dropsPerOpen} · 1 legendary+ guaranteed
+            </span>
+            <div className="flex items-center gap-2">
+              {gemPill(box.cost, afford)}
+              <span className="flex items-center justify-center w-9 h-9 rounded-full bg-[var(--gm-ink)]">
+                <ChevronRight className="w-4 h-4 text-[var(--gm-bg)]" />
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+// ---------- Standard vault (Starter / Delta) ----------
+function Vault({ box, meta, gems, onOpen }) {
+  const t = tierFor(box.id);
+  const odds = box.pool ? tierOdds(box) : [];
+  const afford = gems >= box.cost;
+  const guar = box.id === 'delta' ? '1 rare+ guaranteed' : `Opens ${box.dropsPerOpen}`;
+  return (
+    <motion.button
+      layoutId={`box-${box.id}`}
+      transition={{ duration: 0.6, ease: EASE }}
+      whileTap={{ scale: 0.97 }}
+      onClick={() => onOpen(box.id)}
+      className="flex flex-col rounded-[22px] bg-[var(--gm-card)] shadow-[var(--gm-shadow-card)] border border-transparent hover:border-[var(--gm-track)] transition-all duration-200 active:scale-[0.98] overflow-hidden"
+      data-testid={`vault-${box.id}`}
+    >
+      <div className="relative flex items-center justify-center pt-5 pb-3 px-4" style={{ minHeight: 120 }}>
+        <PhaseBoxArt tier={box.id} className="w-[78px] h-[78px]" />
+      </div>
+      <div className="px-4 pb-4 flex flex-col flex-1">
+        <span className="font-label text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: t.accent }}>
+          {box.label}
+        </span>
+        <h3 className="font-display font-black text-[color:var(--gm-ink)] text-[17px] leading-tight mt-0.5">{meta.name}</h3>
+
+        <div className="mt-2.5"><OddsBar odds={odds} height={6} /></div>
+
+        <div className="flex items-center justify-between mt-auto pt-3">
+          {gemPill(box.cost, afford)}
+          <span className="font-label text-[11px] uppercase tracking-[0.08em] text-[color:var(--gm-muted)] text-right leading-tight max-w-[92px]">
+            {guar}
+          </span>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+export default function MysteryBoxesHeader({ onOpenBox, boxes, gems = 0 }) {
+  // Merge live data (odds/per-open) with the static fallback (cost/order).
+  const resolve = (id) => {
+    const live = boxes?.[id];
+    const fb = MYSTERY_BOXES.find((b) => b.id === id) || { id, label: id.toUpperCase(), cost: 0 };
+    return {
+      id,
+      label: (live?.label || fb.label || id).toUpperCase(),
+      cost: live?.cost ?? fb.cost,
+      dropsPerOpen: live?.dropsPerOpen ?? (id === 'phase' ? 3 : 2),
+      pool: live?.pool,
+    };
+  };
+  const phase = resolve('phase');
+  const delta = resolve('delta');
+  const starter = resolve('starter');
+
+  return (
+    <div className="w-full px-3 sm:px-6" data-testid="mystery-boxes-header">
+      {/* The shop's own section header ("Mystery boxes") titles this block. */}
+      <div className="flex flex-col gap-3">
+        <FeaturedVault box={phase} meta={IDENTITY.phase} gems={gems} onOpen={onOpenBox} />
+        <div className="grid grid-cols-2 gap-3">
+          <Vault box={delta} meta={IDENTITY.delta} gems={gems} onOpen={onOpenBox} />
+          <Vault box={starter} meta={IDENTITY.starter} gems={gems} onOpen={onOpenBox} />
+        </div>
       </div>
     </div>
   );

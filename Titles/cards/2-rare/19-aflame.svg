@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400"><style>@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@600;700;800&display=swap');</style>
+<rect width="640" height="400" rx="36" fill="#9DD3F7"/>
+<text x="40" y="64" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="22" fill="#0B2E45">Rare title</text>
+<text x="600" y="64" text-anchor="end" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="20" fill="#0B2E45" opacity="0.55">No. 19 / 69</text>
+<circle cx="162" cy="222" r="104" fill="#FF9F82"/>
+<g transform="translate(100 160) scale(2.5833333333333335)" fill="none" stroke="#4D1A0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.38 33.1a3.3 3.3 0 0 0 3.3 -3.3c0 -1.82 -0.66 -2.64 -1.32 -3.96 -1.41 -2.83 -0.3 -5.35 2.64 -7.92 0.66 3.3 2.64 6.47 5.28 8.58 2.64 2.11 3.96 4.62 3.96 7.26a9.24 9.24 0 1 1 -18.48 0c0 -1.52 0.57 -3.03 1.32 -3.96a3.3 3.3 0 0 0 3.3 3.3z"/><path d="M32.92 36.4a2.2 2.2 0 0 0 2.2 -2.2c0 -1.21 -0.44 -1.76 -0.88 -2.64 -0.94 -1.89 -0.2 -3.57 1.76 -5.28 0.44 2.2 1.76 4.31 3.52 5.72 1.76 1.41 2.64 3.08 2.64 4.84a6.16 6.16 0 1 1 -12.32 0c0 -1.02 0.38 -2.02 0.88 -2.64a2.2 2.2 0 0 0 2.2 2.2z"/></g>
+<text x="304" y="206.4" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="62.0" letter-spacing="-0.02em" fill="#0B2E45">Aflame</text>
+<text x="304" y="246.4" font-family="'Figtree', Arial, sans-serif" font-weight="700" font-size="21" fill="#0B2E45" opacity="0.72">Earned · 150-day streak</text>
+<text x="40" y="356" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="-0.02em" fill="#0B2E45" opacity="0.5">Phase</text>
+<circle cx="588" cy="342" r="16" fill="#FFFFFF"/>
+</svg>

@@ -1,35 +1,38 @@
-// The badge chrome every flex on the public profile is built from.
+// The badge chrome on the public profile.
 //
-// One primitive, driven by the intensity model in data/profileIdentity.js.
-// Nothing here hardcodes "this badge is special" — the data decides, so a
-// demotion or a broken streak genuinely cools the pixel output on next render.
+// Oct 2026: these used to be lit pills -- each one took a colour from its own
+// system (rank ladder, streak tier, league tier) and rendered it as a saturated
+// fill plus a glow, sheen or halo scaled by how well you were doing. On one
+// screen that meant five competing colour systems, several of them still the
+// pre-v2 blue and purple, all of them glowing.
+//
+// The profile is black now. These badges are neutral v2 surfaces -- card fill,
+// ink text, no glow -- and the ONLY colour on the profile comes from the title
+// chips. That is deliberate: it makes an equipped title the thing your eye
+// lands on, which is the whole point of a title being worth flexing.
+//
+// Intensity still exists, it is just not chromatic: rank, streak and standing
+// still read their live values, they simply express them through the label and
+// the emblem rather than through brightness.
 
-import { Flame, Trophy, Globe2, Crown, ChevronsUp, ChevronsDown, Minus } from 'lucide-react';
+import { Globe2, ChevronsUp, ChevronsDown, Minus } from '../icons';
+import { LevelEmblem } from '../art';
 import TierEmblem from '../TierEmblem';
-import { streakTier, levelBadge, standingBadge, globalBadge, titleStyle, styleFromRarity } from '../../data/profileIdentity';
+import { FlameGlyph } from './Sigil';
+import TitlePlate from './TitlePlate';
+import { streakTier, levelBadge, standingBadge, globalBadge, normalizeRarity } from '../../data/profileIdentity';
 
-export default function FlexBadge({ spec, icon, label, value, sub, size = 'md', className = '', style, title, ...rest }) {
-  const cls = [
-    'flexbadge',
-    spec?.sheen && 'flexbadge--sheen',
-    spec?.halo && 'flexbadge--halo',
-    spec?.incandescent && 'flexbadge--incandescent',
-    size === 'sm' && 'text-[11px] px-2.5 py-1',
-    size === 'lg' && 'text-[13px] px-3.5 py-2',
-    className,
-  ].filter(Boolean).join(' ');
+const PILL = 'inline-flex items-center gap-1.5 rounded-full bg-[color:var(--gm-badge)] text-[color:var(--gm-ink)] flex-none';
+const SIZE = { sm: 'h-[26px] px-2.5 text-[13px]', md: 'h-[31px] px-3 text-[14px]', lg: 'h-[36px] px-3.5 text-[15px]' };
 
+export default function FlexBadge({ icon, label, value, size = 'md', className = '', title, ...rest }) {
   return (
-    <span
-      className={cls}
-      title={title}
-      style={{ '--bg': spec?.a || '#3B82F6', '--bg2': spec?.b || '#60A5FA', '--glow': spec?.glow ?? 0.5, ...style }}
-      {...rest}
-    >
+    <span className={`${PILL} ${SIZE[size] || SIZE.md} ${className}`} title={title} {...rest}>
       {icon}
-      <span className="flexbadge__label">{label}</span>
-      {value != null && <span className="flexbadge__value">{value}</span>}
-      {sub && <span className="text-[10px] font-bold text-white/45 tracking-wide">{sub}</span>}
+      <span className="font-sans font-bold leading-none">{label}</span>
+      {value != null && (
+        <span className="font-label font-bold leading-none tabular-nums text-[color:var(--gm-muted)]">{value}</span>
+      )}
     </span>
   );
 }
@@ -39,11 +42,9 @@ export function RankBadge({ level, progressPct, size = 'md' }) {
   const b = levelBadge(level, { progressPct });
   return (
     <FlexBadge
-      spec={b} size={size}
+      size={size}
       title={b.isMax ? 'Apex — the top of the ladder' : `Level ${b.level} · ${b.progressPct ?? 0}% to the next rank`}
-      icon={b.isMax
-        ? <Crown className="flexbadge__icon w-3.5 h-3.5" strokeWidth={2} />
-        : <Trophy className="flexbadge__icon w-3.5 h-3.5" strokeWidth={2} />}
+      icon={<LevelEmblem level={b.level} size={size === 'lg' ? 26 : 22} className="-ml-1" />}
       label={b.name}
       value={`LV ${b.level}`}
       data-testid="badge-rank"
@@ -56,9 +57,9 @@ export function StreakBadge({ days, size = 'md' }) {
   const s = streakTier(days);
   return (
     <FlexBadge
-      spec={s} size={size}
+      size={size}
       title={s.alive ? `${s.days}-day streak · ${s.label} tier` : 'No active streak'}
-      icon={<Flame className={`flexbadge__icon w-3.5 h-3.5 ${s.alive && s.glow >= 0.8 ? 'streak-flame-alive' : ''}`} strokeWidth={2} />}
+      icon={<FlameGlyph stage={s.flame} size={14} className="flex-none" />}
       label={s.alive ? `${s.days}` : '0'}
       value={s.days === 1 ? 'DAY' : 'DAYS'}
       data-testid="badge-streak"
@@ -69,41 +70,40 @@ export function StreakBadge({ days, size = 'md' }) {
 /* ── Live league standing ────────────────────────────────────────────────── */
 export function StandingBadge({ standing, leagueTier, size = 'md' }) {
   const b = standingBadge(standing, leagueTier);
-  if (!b.placed) {
-    return (
-      <FlexBadge
-        spec={b} size={size} title="Not placed in a league this period"
-        icon={<TierEmblem tier={b.tier.n} size={18} glow={false} />}
-        label={b.tierName} value="UNPLACED"
-        data-testid="badge-standing"
-      />
-    );
-  }
   return (
     <FlexBadge
-      spec={b} size={size}
-      title={`#${b.position} of ${b.groupSize} in ${b.tierName} · ${b.zoneLabel.toLowerCase()} zone · live`}
-      icon={<TierEmblem tier={b.tier.n} size={18} glow={false} />}
+      size={size}
+      title={b.placed
+        ? `#${b.position} of ${b.groupSize} in ${b.tierName} · ${b.zoneLabel.toLowerCase()} zone · live`
+        : 'Not placed in a league this period'}
+      icon={<TierEmblem tier={b.tier.n} size={22} plate={false} className="-ml-1" />}
       label={b.tierName}
-      value={`#${b.position}`}
+      value={b.placed ? `#${b.position}` : 'UNPLACED'}
       data-testid="badge-standing"
     />
   );
 }
 
-/* Zone chip — rendered next to the standing badge so promotion/demotion reads
-   at a glance without recolouring the tier identity itself. */
+/* Zone chip — promotion/demotion is the one place a non-title accent survives,
+   because up and down genuinely need to be told apart at a glance. Lime for
+   promotion, red for demotion, neutral for holding: the v2 meanings. */
+const ZONE = {
+  promotion: { fg: '#D4F36B', Icon: ChevronsUp },
+  demotion:  { fg: '#B91C1C', Icon: ChevronsDown },
+  holding:   { fg: 'var(--gm-muted)', Icon: Minus },
+};
+
 export function ZoneChip({ standing }) {
   if (!standing?.zone) return null;
-  const b = standingBadge(standing, standing.tier);
-  const Icon = standing.zone === 'promotion' ? ChevronsUp : standing.zone === 'demotion' ? ChevronsDown : Minus;
+  const z = ZONE[standing.zone] || ZONE.holding;
+  const { Icon } = z;
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wider"
-      style={{ background: `${b.accent}1f`, color: b.accent, border: `1px solid ${b.accent}44` }}
+      className="inline-flex items-center gap-1 px-2 h-[26px] rounded-full bg-[color:var(--gm-badge)] font-label text-[12px] font-bold uppercase tracking-[0.12em] flex-none"
+      style={{ color: z.fg }}
       data-testid="chip-zone"
     >
-      <Icon className="w-3 h-3" strokeWidth={2.5} /> {b.zoneLabel}
+      <Icon className="w-3 h-3" strokeWidth={2.5} /> {standing.zone}
     </span>
   );
 }
@@ -114,9 +114,9 @@ export function GlobalRankBadge({ rank, total, size = 'md' }) {
   if (!b) return null;
   return (
     <FlexBadge
-      spec={b} size={size}
+      size={size}
       title={`#${b.rank} of ${b.total.toLocaleString()} by lifetime XP · live`}
-      icon={<Globe2 className="flexbadge__icon w-3.5 h-3.5" strokeWidth={2} />}
+      icon={<Globe2 className="w-3.5 h-3.5 flex-none" strokeWidth={2} />}
       label={`#${b.rank.toLocaleString()}`}
       value={b.tagline || 'GLOBAL'}
       data-testid="badge-global"
@@ -124,26 +124,21 @@ export function GlobalRankBadge({ rank, total, size = 'md' }) {
   );
 }
 
-/* ── Title ───────────────────────────────────────────────────────────────── */
-export function TitleBadge({ name, style, rarity, size = 'md', showTier = false }) {
-  if (!name) return null;
-  const key = style || styleFromRarity(rarity);
-  const t = titleStyle(key);
-  const px = size === 'lg' ? 'text-lg px-4 py-1.5' : size === 'sm' ? 'text-[11px] px-2.5 py-1' : 'text-sm px-3 py-1';
+/* ── Title ───────────────────────────────────────────────────────────────────
+   A title is identified by its KEY, because the key is what selects both its
+   glyph and its accent colour from data/titleGlyphs.js. That is the whole
+   lookup — there is no source→silhouette or rarity→glow resolution any more,
+   and no plate "spec" to assemble.
+
+   `tier` is the only other input and it controls presentation restraint only
+   (see TitlePlate.js). Callers pass the live shop_items.rarity_tier; `rarity`
+   is the legacy pre-migration string kept as a fallback for a stale row. */
+export function TitleBadge({ titleKey, name, rarityTier, rarity, size = 'md', showTier = false }) {
+  if (!name || !titleKey) return null;
+  const tier = normalizeRarity(rarityTier) || normalizeRarity(rarity) || 'common';
   return (
-    <span
-      className="inline-flex items-center gap-2 rounded-full"
-      style={{
-        background: '#0C111B',
-        border: `1px solid ${t.a}44`,
-        boxShadow: `0 0 ${Math.round(22 * t.glow)}px -6px ${t.a}, inset 0 1px 0 rgba(255,255,255,0.06)`,
-      }}
-      data-testid="badge-title"
-    >
-      <span className={`font-black tracking-wide ${t.className} ${px}`}>{name}</span>
-      {showTier && (
-        <span className="text-[9px] font-extrabold tracking-[0.14em] pr-3 text-white/35">{t.label.toUpperCase()}</span>
-      )}
+    <span className="inline-flex align-middle max-w-full" data-testid="badge-title">
+      <TitlePlate titleKey={titleKey} name={name} tier={tier} size={size} showTier={showTier} />
     </span>
   );
 }

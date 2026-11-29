@@ -25,51 +25,100 @@ Every feature decision filters through this lens. If a feature doesn't reinforce
 
 ---
 
-## Color System — CRITICAL, READ FIRST
+## UI v3 — CURRENT DESIGN SYSTEM (Nov 2026). Supersedes "Color System v2", "Typography v2" and "Visual Style Direction" below.
 
-**Blue is the ONLY brand color. This is a hard, locked rule.**
+Approved by Sachin after a full localhost lab pass (lab copy: `~/PHASE UI LAB`). **Full spec — colours, type scale, spacing, radii, components, motion, screen layouts: `docs/UI_DESIGN_SYSTEM.md`. Read it before any UI work.** Applied to every screen at once — there is no per-screen rollout any more.
 
-Purple appears in the current codebase in several places. This is a bug inherited from the original Figma/Emergent template — NOT an intentional design choice. Every instance of purple must be replaced with the blue system below. Do not add purple. Do not preserve purple. If you see purple in any component, flag it and replace it.
-
-### Core Hex Values
+**Palette — colourful flat blocks, NO purple anywhere.**
 ```
-Background:       #0A0E14  (near-black — not navy-grey, not #0F172A)
-Card fill:        #11161F
-Card border:      #1E2530
-Primary blue:     #3B82F6
-Blue glow:        #60A5FA
-Muted text:       #6B7280
-White text:       #FFFFFF
-Destructive red:  #B91C1C  (delete/abandon actions ONLY — dark muted red)
+Paper (light bg)      #F5F4EF   — light mode is the DEFAULT
+Ink                   #141416   — text, primary buttons, active pills/nav disc
+Lime  #D4F36B / ink #2B3A06     — brand, done/success, gains
+Sun   #FFD25E / ink #4A3500     — category block (Morning, XP, Titles, Legendary)
+Coral #FF9F82 / ink #4D1A0B     — category block (Afternoon, Level, Animations)
+Sky   #9DD3F7 / ink #0B2E45     — category block (Night, Focus, Banners, Rare)
+Pink  #F6B3CE / ink #4B1530     — category block (Effects, Epic, deal, FAB)
+Red   #B91C1C                   — destructive only
+```
+- Pastels are SURFACES with their dark ink on top — never text on paper.
+- Cards: white (`--gm-card`) on paper, separated by tone, radius 24–28px, no shadows, no glow, no glass (see memory "no neon glow").
+- Dark mode = same blocks on #0E0E10 / #1A1A1D. Nav follows the theme (white pill on light, charcoal on dark).
+- Rank ladder (`data/levels.js`) and league tiers (`data/leaderboardTiers.js`) were RECOLOURED onto this palette — no purple. Mythic = ink/inverse, not purple.
+
+**Type** — Bricolage Grotesque (display: `.font-display`, weight 800) + Figtree (everything else, weights 500–900). Nothing thin; Tailwind `fontSize` scale is enlarged in `tailwind.config.js`. Labels are sentence case, not mono/uppercase. Archivo / JetBrains Mono / General Sans / Satoshi are retired.
+
+**Icons** — the hand-drawn "Chunk" set (see "Icon System" below) via `components/icons` and `components/art`; Phosphor Bold only for plain affordances, ALWAYS deep-imported per icon (`@phosphor-icons/react/dist/csr/Name`). Never import icons into the first-load bundle (App.js, contexts, ErrorBoundary).
+
+**Motion** — `framer-motion` + shared tokens in `src/lib/motion.js` (ease-out-quint, ~0.5s). Nothing teleports:
+- Dashboard pages glide 14px in nav order (no exit wait). Top-level routes use the CSS `.route-fade` (keeps framer out of the first-load bundle — keep it that way).
+- Active nav / tab pills slide via `layoutId`. Tiles grow INTO the section they open (shared `layoutId`), e.g. Shop Browse tiles → section hero, box card → box detail.
+- Lists stagger in; bars and rings fill from zero; panels slide in and out.
+- Sign-in / sign-up / Google return play the success screen (`components/auth/AuthSplashHost` + `showAuthSplash()`).
+- The full-screen "Game/Focus Mode" wipe plays ONLY on a real `switchMode()` (event `phase:mode-switched`).
+- `MotionConfig reducedMotion="user"` wraps the dashboard.
+
+**Organisation**
+- Every non-root screen/modal has the one-tap `components/BackButton` (top-left). In the shops Back steps section → shop home → app home.
+- Shop (v3 Drops): "Today" is the shop home (drop + Browse tiles + how it works); every other section opens on its own.
+- Focus Shop owns ALL Focus customisation: "Your setup" (timer screen + sound, equipped inline) + shelves. Nothing to equip in Settings.
+- Focus Home leads with the "Today's focus" dashboard (minutes, ring, Up next + Start).
+
+## (Superseded by UI v3 above) Color System v2 — CRITICAL, READ FIRST (supersedes all earlier color rules in this file and in design_guidelines.json)
+
+Phase's UI is being rebuilt screen-by-screen from a new design reference ("Phase Game Mode Guide"). This section is the current and only source of truth for color and type. Ignore any earlier text in this file, or in design_guidelines.json, that says blue is the only brand color or that purple must always be removed on sight — that rule is retired as of this update.
+
+### Core Hex Values (v2)
+```
+Background (page):        #0E1012
+Card fill (default):      #1F2123   — flat solid fill. NO backdrop-blur, NO translucent
+                                       glass, NO glass-card class on new/touched components.
+Streak hero card fill:    #77D6E4   — solid cyan, home streak hero widget ONLY
+Streak hero card text:    #09181C   — near-black, ONLY on top of the cyan hero card
+Success / completed:      #D0F662   — lime-green solid fill for completed/success states
+                                       (e.g. a checked-off habit row). REPLACES blue here.
+Progress indicator blue:  #3B82F6 (base) / #60A5FA (highlight)
+                                     — reserved for progress rings and progress bars ONLY.
+                                       Do not use this blue for general accents anymore.
+Purple accent (restored): #A59BCC   — outlined pill buttons and secondary chip accents
+                                       (e.g. an "Add" pill, a filter chip). Intentional,
+                                       NOT the old "bug purple" — do not convert to blue.
+Text — primary:           #F4F5F2
+Text — muted:             #9BA09C
+Destructive red:          #B91C1C   (unchanged — delete/abandon actions only)
 ```
 
-### What "No Purple" Means in Practice
-- XP bars → blue (#3B82F6), not purple
-- Shop banners → blue palette, not purple
-- Progress charts → blue only, no yellow, no purple
-- Button focus rings → blue glow (#60A5FA), not purple
-- Create Habit modal CTA button → blue, not purple
-- Input focus states → blue ring, not purple
+### What changed from the old rule, explicitly
+- Purple is allowed again, scoped to pill-button outlines/text and small secondary chip accents. Do not "fix" it back to blue.
+- Lime-green (#D0F662) is the new success/completed signal color. Blue is now reserved for progress rings/bars specifically, not general accents.
+- Cards are flat solid fills (#1F2123 by default), not glassmorphic. As you touch a component in a screen task, remove its backdrop-blur/glass treatment. Do not add glass-card to anything new.
+- The cyan hero card (#77D6E4 fill + #09181C text) is a new, specific pattern for hero/streak widgets — not a general card style.
 
-### Rank Color Ladder (Locked — Applied to Badges, Rings, Profile Elements)
-```
-Rank 1  — Rookie       #64748B  (slate-blue grey)
-Rank 2  — Novice       #14B8A6  (teal)
-Rank 3  — Apprentice   #06B6D4  (cyan)
-Rank 4  — Adept        #38BDF8  (sky blue)
-Rank 5  — Achiever     #3B82F6  (brand blue)
-Rank 6  — Expert       #6366F1  (indigo)
-Rank 7  — Master       #8B5CF6  (violet)
-Rank 8  — Elite        #EF4444  (bright red — deliberate "danger zone before peak" beat)
-Rank 9  — Champion     #A855F7  (purple)
-Rank 10 — Apex         #FBBF24 + white shimmer (gold/amber — animated, the only rank with a special effect)
-```
+### Unchanged
+The 10-rank color ladder (Rookie through Apex, defined in `frontend/src/data/levels.js`), Elite rank red (#EF4444) vs. destructive red (#B91C1C) distinction, and the league/leaderboard tier palette exception are all UNCHANGED by this update. Do not touch those.
 
-**Critical:** Elite's red (#EF4444, bright/saturated) must look visually distinct from destructive-action red (#B91C1C, dark/muted). Same hue family, completely different intent — never confuse them.
+### Typography v2 (supersedes Satoshi as the display font)
+```
+Archivo       — Display: numbers, headlines, section titles, the brand mark.
+                Weights 800–900 ONLY. Never body copy, never metadata.
+General Sans  — UI text: habit names, button labels, row titles.
+                Weight 700 for emphasis, weight 500 for plain body copy.
+JetBrains Mono — Data & labels: timestamps, XP counters, eyebrow/section labels.
+                Always uppercase + letter-spacing when used as a label.
+```
+Exact type scale:
+- Hero number (e.g. a big streak count): 44–52px, weight 900, Archivo, line-height 0.88, letter-spacing -0.02em
+- Section title (e.g. "Today"): 19–20px, weight 800, Archivo, letter-spacing -0.01em
+- Row/list title (e.g. a habit name): 13–14px, weight 700, General Sans
+- Eyebrow/label (e.g. "DAY STREAK"): 10–11px, weight 700, JetBrains Mono, uppercase, letter-spacing 0.08em
+
+Satoshi is retired as the display font. Anywhere you touch code that uses `font-['Satoshi']`, replace it with the Archivo treatment above. Do not go hunting for other Satoshi usages outside the files a given task names.
+
+### Rollout status — IMPORTANT
+This is being rolled out ONE SCREEN AT A TIME. Only the screen(s) named in the current task should change. Every other screen still uses the OLD v1 palette (purple #8B5CF6, Satoshi, glassmorphism) until its own turn comes later in this project — that is expected and correct, not a bug or inconsistency to fix. Never repaint a screen that wasn't explicitly named in the current task, even if it looks inconsistent next to a screen you just finished.
 
 ---
 
-## Visual Style Direction
+## (Superseded by UI v3) Visual Style Direction
 
 Phase is NOT a generic productivity SaaS app. Every interactive element must feel like it belongs to a gamified RPG.
 
@@ -99,14 +148,13 @@ The deep-work, distraction-free experience. Completely separate emotional tone.
 - **No XP. No levels. No leaderboards. No shop.**
 - Replaces habit checkbox with a "Begin" button
 - Tapping "Begin" triggers a **full-screen timer takeover:**
-  - Black background
-  - Blue pulse glow
+  - Full-screen in the user's equipped **Timer Screen** (aura from `data/focusAuras.js`, chosen in Focus Shop → Your setup)
   - Large countdown display
   - Circular draining progress ring
   - Session duration: 5–60 minutes per habit, default 15 minutes
 - Platform behavior: Live Activity (iOS), Foreground Service (Android), persistent top bar (browser)
-- **Only in-Focus-Mode purchase:** Streak Shield button on home screen (500 gems) — NOT inside the timer, NOT in a shop screen
-- **OVERRIDE (Sachin, Step 6): Focus Mode keeps a shop screen, REVIVE-ONLY (Streak Revive via purchase_shop_item). XP doublers remain banned in Focus. This intentionally overrides the 'No shop in Focus' locked rule — do not revert.**
+- **Streak Shield (500 gems):** buyable from the Focus Home tile AND Focus Shop → Essentials (UI v3) — never inside the timer
+- **OVERRIDE (Sachin, Step 6): Focus Mode keeps a shop screen.** XP doublers remain banned in Focus. Since UI v3 the Focus Shop is the ONE place for all Focus customisation: "Your setup" (timer screen + session sound, equipped inline) + shelves (Timer screens · Sounds · Upgrades/grace · Essentials: Revive + Shield). Nothing Focus-related is equipped in Settings. Do not revert.
 - Roast notifications: **quiet, personal, disappointed tone** (never trash-talk in Focus Mode)
 
 ### Focus Mode Abandonment Penalty
@@ -190,7 +238,7 @@ The public profile is the **core flex screen and the primary organic growth driv
 
 **Secondary Stat Grid (smaller, quieter):**
 - Total XP, Longest Streak, Habits Done
-- Blue iconography only — no purple, no green, no yellow
+- Icons per UI v3 (Phosphor, bold) — colour comes from the block they sit on, never purple
 
 **Footer:** "Member since [date]" — small, muted, low visual priority
 
@@ -245,7 +293,7 @@ Phase Pro Annual: $49.99/year (~$4.17/mo — primary push, "Save 40%")
 
 ## Roast Notifications
 
-- Max **2 per day**, toggleable in Settings
+- Max **2 per day**, toggleable in Settings. Ambient roasts only fire for a user with nothing done yet today, from 13:00 local (check_roast).
 - **Never repeat consecutively** (no same roast twice in a row)
 - **Game Mode tone:** loud, competitive, trash-talk
 - **Focus Mode tone:** quiet, personal, disappointed
@@ -268,8 +316,109 @@ Update 4:             Seasonal drops
 **Status exception — Weekly League (leaderboard) is BUILT** (Arjun-approved, July 2026). Backend + UI are live: `get_leaderboard()` / `get_period_result()` RPCs, `pg_cron` weekly reset (Mon 00:00 UTC), League nav item in Game Mode. See `supabase/migrations/README_leaderboard.md`. Notes:
 - It is **Game Mode only** — Focus Mode earns no league XP and is never grouped.
 - It uses its **own** 10-tier ladder (Bronze→Prime) in `users.leaderboard_tier`, separate from the XP-level ladder in `users.rank`. Tier 9 "Apex" here is a name collision with rank 10 "Apex" — unrelated systems.
-- Tier badges use a **per-tier saturated palette** (incl. purples/pinks) from the leaderboard design spec. This is a deliberate, approved exception to the no-purple rule, scoped to league tier emblems only — the rest of the app stays blue.
+- Tier badges (Nov 2026): `components/TierEmblem.js` → Chunk `<LeagueEmblem>` — hex crest (Bronze/Silver/Gold) → octagon gem (Platinum/Nova/Eclipse) → flame crest (Zenith/Vertex/Apex) → black seal + gold laurel (Prime). Tier colours in `data/leaderboardTiers.js` were recoloured onto the UI v3 palette — **no purple** (Eclipse is pink, Prime is ink + gold). The old purple-tier exception is retired.
 - Standings are Pro-gated (`users.is_pro`); free users see the blurred upsell.
+
+---
+
+## Title System (REBUILT — Oct 2026)
+
+There is exactly **one** title system and it lives in Supabase. **56 titles**,
+each with its **own glyph and its own accent colour** (`data/titleGlyphs.js`).
+
+**Two axes, never collapse them:**
+- `shop_items.source_system` (`shop` / `streak` / `hours` / `box`) → how you GET it.
+- `shop_items.rarity_tier` (`common` → `mythic`) → how much PRESENTATION the chip gets.
+
+**Title chips — UI v3 (Nov 2026), `components/profile/TitlePlate.js`.** One pill
+geometry for every tier (same height, same type size — Arjun: "size should be
+same, design should be different"). Chip colour = the app's rarity colour; each
+step up ADDS one physical thing:
+```
+common     grey pill (--gm-track) · bare glyph · name
+rare       sky pill · glyph in a white coin
+epic       pink pill · dark coin · trailing sparkle
+legendary  sun pill · dark coin in the title's own accent · dark crown cap · coin flips every 7s
+mythic     inverse pill (ink on light / white on dark) · coin in the title's accent ·
+           five-colour Phase palette signature · coin flips every 7s
+```
+Per-title accent (`data/titleGlyphs.js` ACCENTS) is one of lime/sun/coral/sky/pink
+only. Flat only — no glow, shimmer or gradient; the coin flip (`.tp-coin` in
+index.css) is off under reduced motion. Preview every title at `/dev/titles`.
+
+**Every title's icon + accent is designed in `Titles/source/titles.mjs`** (69
+bespoke icons drawn for their names). `node Titles/source/build.mjs` regenerates
+the `Titles/` folder (cards SVG/PNG, icons, index.html gallery, README catalogue)
+AND `frontend/src/data/titleArt.js`, which `titleGlyphs.js` reads first. Never
+hand-edit `titleArt.js`; a new title needs an entry in `titles.mjs`.
+Display type follows UI v3 (Bricolage Grotesque).
+
+**Acquisition:** 24 shop titles are buyable (`box_only=false` + `price_gems`:
+common 400 / rare 900 / epic 1800 / legendary 3200 / mythic 6000). The 32 earned
+and box titles stay `box_only=true` so `purchase_shop_item` keeps rejecting them
+— **you cannot buy past the streak ladder.** The shop's Titles tab still shows
+all 56, with earned/box ones locked and labelled with their unlock condition.
+
+**Titles are permanent.** A broken streak never revokes one.
+
+**Hours are LIVE as of 2026-10-07.** The source is `focus_sessions` — a real row
+per Focus Mode session, written by `start_focus_session` / `complete_focus_session`
+/ `close_focus_session`. Until then the timer was purely client-side and nothing
+was recorded, which is why hours titles could render but never unlock.
+
+**Duration is measured server-side** from `started_at`/`ended_at`; the client
+never reports how long it ran. Two guards, both deliberate:
+- `credited = least(elapsed, planned_minutes)` — leaving a tab open for 8 hours
+  on a 25-minute session credits 25 minutes, not 8 hours.
+- **Abandoned sessions credit ZERO.** Partial credit would make
+  start-abandon-repeat a faster route to an hours title than sitting the sessions.
+
+A stale `active` row (closed tab, crash, reload) is swept to `abandoned` by the
+next `start_focus_session`, so an orphan can never bank away-from-keyboard time.
+`complete_focus_session` is idempotent — a double-tap cannot double-credit.
+
+⚠️ **Hours only accrue in Focus Mode**, because Game Mode has no timer and habit
+completions have no duration (an instant is not a duration). A Game Mode player
+who wants hours titles has to switch modes. That is the honest mapping, not an
+oversight — do not synthesise hours from habit counts.
+
+---
+
+## Inventory (UNIFIED — Oct 2026)
+
+`components/Inventory.js` is **the** inventory. It owns every equippable
+category (Titles, Animations, Banners, Profile Effects) and is rendered by BOTH
+SettingsPage and the MyProfilePage panel.
+
+Before this there were two divergent copies, and Settings had **no Effects
+section at all** — so buying a Profile Effect wrote a real `user_inventory` row
+that one of the two screens simply never rendered. That was the "I bought it and
+it never showed up" bug: the purchase always worked, there was just no shelf.
+**Never add a category to one surface only** — add a row to `SECTIONS` and it
+appears on both.
+
+---
+
+## Profile Colours — RETIRED (Oct 2026)
+
+The profile is **black**. `color_main` (13) and `color_banner` (5) are
+`is_active = false`; every user's `selected_main_color` / `selected_banner_color`
+is reset to the `#1F2937` sentinel. Rows are kept, not deleted, so ownership
+history survives if colours ever return.
+
+Also removed: the rank-coloured ambient blooms, the streak amber glow, the
+avatar colour fill, and the dead `--user-accent`/`--user-banner` CSS injection
+(which defaulted to the retired brand blue and was consumed by nothing).
+
+**The only colour on the profile now comes from title chips.** That is
+deliberate — it makes an equipped title the thing your eye lands on.
+
+⚠️ **`shop_items` reads must filter `.eq('is_active', true)`** or retired
+categories reappear in the shop.
+
+> **NOTE — colour/type rules live in the "UI v3" section at the top and in
+> `docs/UI_DESIGN_SYSTEM.md`.** Every older palette note (blue-only, cyan
+> `#95DEE6` / lime `#DBF67F` / purple `#A59BCC` v2) is retired.
 
 ---
 
@@ -278,12 +427,10 @@ Update 4:             Seasonal drops
 ### Critical (Blocks Launch)
 - **Public profile is broken.** This is the #1 priority fix. Blocks all marketing, social proof, and launch. Fix this before anything else social-facing.
 
-### Color Bugs (Purple Contamination — Fix on Sight)
-Purple still exists in:
-- Level screen XP bar → replace with #3B82F6
-- Shop banner → replace with blue palette
-- Progress charts (also has yellow) → full blue unification needed
-- Create Habit modal: input focus ring + "Create Habit" button are both solid purple → replace with blue
+### Colour bugs — fix on sight
+Any purple, any leftover v2 cyan `#95DEE6` / lime `#DBF67F`, or any thin font
+(Archivo / JetBrains Mono / General Sans / Satoshi) is a bug. Replace it with the
+UI v3 token for that role (see `docs/UI_DESIGN_SYSTEM.md`) — NOT with blue.
 
 ### Deployment Bug
 - Vercel deployment fails: SHA mismatch / lockfile conflict between package.json and package-lock.json. Root cause is CRACO/Create React App dependency desync. Fix: sync lockfile or migrate build system to Vite.
@@ -297,30 +444,68 @@ Purple still exists in:
 
 - **Pill badge rank style:** "🏆 Level 4 — Achiever" pill + segmented XP bar underneath
 - NOT the big-number / dot-row style
-- Streak Shield button visible on home screen in Focus Mode (not in a shop)
+- Focus Mode home leads with the "Today's focus" dashboard (UI v3); the Shield tile lives there
 
 ---
 
-## Icon System
+## Icon System — "Chunk" art set (Nov 2026)
 
-- Custom outline icon set
-- Consistent **2px line weight** across all icons
-- No emoji used as UI icons
-- Apply consistently across all screens
+- **One hand-drawn family for every logo, badge and icon.** Source of truth:
+  `frontend/src/art/phaseArt.js` (pure SVG string builders, 100 grid). Blueprint +
+  every icon as SVG: `~/Desktop/Phase/Icons` (`index.html`, regenerate with
+  `node ~/Desktop/Phase/Icons/source/build.mjs`). Preview in-app at `/dev/icons`.
+- Style rules: fat rounded silhouette · darker lip under it · right half one shade
+  darker + one light pill top-left · embossed white symbols · flat only (no glow,
+  gradient, outline). Never drop a stock icon in for a game concept.
+- Components (`components/art`): `<LevelEmblem level/>` (15 ranks, frame grows:
+  coin → shield → winged → crowned → prestige), `<LeagueEmblem tier/>` (hex crest →
+  octagon gem → flame crest → Prime seal), `<GameArt name/>` (full-colour objects),
+  `<PhaseLogo/>`, `monoIcon(name)`.
+- **Import UI icons ONLY from `components/icons`.** Concept names (Gem, Flame, Zap,
+  Crown, Shield, Trophy, Lock, Clock, Bell, Home, Settings, User, Brain, Gamepad2…)
+  are Chunk mono glyphs (solid default, `variant="outline"` for stroke; nav passes
+  outline/solid). Plain affordances (chevrons, X, check, arrows, eye, spinner) stay
+  Phosphor Bold — deep-import per icon, never the Phosphor root.
+- Keep `components/art` and `src/art` out of the first-load bundle (App.js,
+  contexts, ErrorBoundary). `PhaseMark.js` is static JSX for that reason — keep it
+  in sync with `phaseMark()` and `public/icon.svg`.
+- Locked ranks/leagues show their REAL badge greyed (the prize stays visible);
+  only unrevealed prestige ranks use the locked coin.
+
+## Shop, quests, rewards, push (Nov 2026) — see docs/RETENTION_AND_SHOP.md
+
+- Shop v3 **"Drops"** (2026-11-19): a numbered daily drop at 00:00 UTC
+  (titles 4 · banners 3 · animations 3 · effects 3, each slot rolls a rarity
+  40/32/18/10, 3-drop cooldown, ≥1 epic guaranteed, featured + 30% deal) and
+  the weekly **Sanctum** (Mon 00:00 UTC, 1 mythic + 1 legendary — the ONLY
+  place mythics are sold; DB name `shop_vault`). Enforced in
+  `purchase_shop_item`. Full sheet: `docs/SHOP_CATALOG.md`. UI lives in
+  `components/shop/` (preview `/dev/shop`). New items need art in
+  titleGlyphs / PhaseBanners / motionVariants or they render a fallback.
+  Boxes and Essentials always stocked. Earned titles are never sold.
+- **Daily quests** (`get_daily_quests` / `claim_daily_quest`) replace the old
+  placeholder quest cards. Never reintroduce placeholder/fake data in the UI.
+- Level-up pays `25*level+25` gems **once ever** per level; streak milestones
+  pay once ever (`user_rewards`). Never pay rewards on re-completion.
+- Every money/XP RPC takes `FOR UPDATE` on the user row and writes relative
+  deltas. Day boundaries use `resolve_local_date()` (users.timezone).
+- Phone push: Web Push via Edge Function `push-dispatch` + pg_cron every 15
+  min; copy in `push_copy` (never repeat the last 12 lines; max 2/day;
+  08:00–22:00 local).
 
 ---
 
 ## What Claude Code Should Never Do
 
-1. **Add purple anywhere.** Every purple element in the codebase is a bug. Replace, never preserve.
+1. **Add purple anywhere.** Every purple element is a bug. Replace it with the UI v3 palette (`docs/UI_DESIGN_SYSTEM.md`), never preserve.
 2. **Add real-money gem purchases.** Gems are earned through habits only.
 3. **Add XP or leaderboards to Focus Mode.** Focus Mode is gamification-free by design.
 4. **Gate the public profile behind Pro.** It is always free — it is the growth engine.
 5. **Ship Update 1–4 features** (titles, friends, leaderboards, battles, seasonal drops) unless explicitly instructed. These are not v1.
 6. **Use diagonal linear gradients.** They look like generic AI-generated UI.
-7. **Use emoji as UI icons.** Use the custom outline icon set.
+7. **Use emoji as UI icons.** Use the Phosphor set via `components/icons`.
 8. **Change the loot box naming system.** Names are locked: Starter / Delta / Phase.
-9. **Confuse Elite rank red (#EF4444) with destructive red (#B91C1C).** Different intent, different shade.
+9. **Confuse Elite rank red (#E5484D since UI v3) with destructive red (#B91C1C).** Different intent, different shade.
 10. **Ask me to re-litigate locked decisions.** If it says LOCKED in this file, it is locked.
 
 ---
@@ -329,7 +514,7 @@ Purple still exists in:
 
 - **Always read this file before touching any code.**
 - **Always work on one scoped task per session.** Never try to build an entire system in one prompt.
-- **If you are about to touch a file that contains purple,** replace the purple as part of the task — don't leave it.
+- **If you are about to touch a file that contains purple or old v2 colours/fonts,** convert it to UI v3 as part of the task — don't leave it.
 - **If a bug takes more than 3 attempts to fix,** stop and report back with what you found instead of looping.
 - **Commit after every completed task** so changes are never lost mid-session.
 - **Do not scan the entire codebase unless explicitly asked.** Target specific files to avoid burning session tokens.
