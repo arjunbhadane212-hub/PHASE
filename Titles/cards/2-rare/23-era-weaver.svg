@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400"><style>@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@600;700;800&display=swap');</style>
+<rect width="640" height="400" rx="36" fill="#9DD3F7"/>
+<text x="40" y="64" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="22" fill="#0B2E45">Rare title</text>
+<text x="600" y="64" text-anchor="end" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="20" fill="#0B2E45" opacity="0.55">No. 23 / 69</text>
+<circle cx="162" cy="222" r="104" fill="#FFD25E"/>
+<g transform="translate(100 160) scale(2.5833333333333335)" fill="none" stroke="#4A3500" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16c9 0 9 16 18 16s9-16 18-16"/><path d="M6 32c9 0 9-16 18-16s9 16 18 16"/><path d="M6 24h4"/><path d="M38 24h4"/></g>
+<text x="304" y="203.9" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="53.3" letter-spacing="-0.02em" fill="#0B2E45">Era Weaver</text>
+<text x="304" y="243.9" font-family="'Figtree', Arial, sans-serif" font-weight="700" font-size="21" fill="#0B2E45" opacity="0.72">Earned · 350 hours of focus</text>
+<text x="40" y="356" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="-0.02em" fill="#0B2E45" opacity="0.5">Phase</text>
+<circle cx="588" cy="342" r="16" fill="#FFFFFF"/>
+</svg>

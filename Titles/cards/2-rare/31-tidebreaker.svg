@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400"><style>@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@600;700;800&display=swap');</style>
+<rect width="640" height="400" rx="36" fill="#9DD3F7"/>
+<text x="40" y="64" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="22" fill="#0B2E45">Rare title</text>
+<text x="600" y="64" text-anchor="end" font-family="'Figtree', Arial, sans-serif" font-weight="800" font-size="20" fill="#0B2E45" opacity="0.55">No. 31 / 69</text>
+<circle cx="162" cy="222" r="104" fill="#D4F36B"/>
+<g transform="translate(100 160) scale(2.5833333333333335)" fill="none" stroke="#2B3A06" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 38h36"/><path d="M8 38c2-13 10-22 21-22 6.5 0 10 4 10 8.5-3.5-2.8-9.5-1-9.5 3.7 0 3.3 2.2 5.6 5.5 7.3"/></g>
+<text x="304" y="203.2" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="50.7" letter-spacing="-0.02em" fill="#0B2E45">Tidebreaker</text>
+<text x="304" y="243.2" font-family="'Figtree', Arial, sans-serif" font-weight="700" font-size="21" fill="#0B2E45" opacity="0.72">Shop · 900 gems</text>
+<text x="40" y="356" font-family="'Bricolage Grotesque', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="-0.02em" fill="#0B2E45" opacity="0.5">Phase</text>
+<circle cx="588" cy="342" r="16" fill="#FFFFFF"/>
+</svg>

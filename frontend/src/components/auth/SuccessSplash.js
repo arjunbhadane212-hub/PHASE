@@ -14,7 +14,7 @@ export default function SuccessSplash({ title = "You're in", subtitle, note = 'T
 
   return createPortal(
     <motion.div
-      className="fixed inset-0 z-[10050] flex flex-col items-center justify-center px-8 text-center"
+      className="screen-fit z-[10050]"
       style={{ background: '#D4F36B', color: '#2B3A06' }}
       initial={{ clipPath: 'circle(0% at 50% 60%)' }}
       animate={{ clipPath: 'circle(150% at 50% 60%)' }}
@@ -24,8 +24,9 @@ export default function SuccessSplash({ title = "You're in", subtitle, note = 'T
       role="status"
       aria-live="polite"
     >
+     <div className="screen-fit-inner text-center">
       <motion.div
-        className="w-[120px] h-[120px] rounded-full flex items-center justify-center"
+        className="w-[120px] h-[120px] rounded-full flex items-center justify-center flex-none"
         style={{ background: '#2B3A06' }}
         initial={{ scale: 0, rotate: -30 }}
         animate={{ scale: 1, rotate: 0 }}
@@ -69,6 +70,7 @@ export default function SuccessSplash({ title = "You're in", subtitle, note = 'T
         initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} transition={{ delay: 1.15 }}>
         {note}
       </motion.p>
+     </div>
     </motion.div>,
     document.body,
   );

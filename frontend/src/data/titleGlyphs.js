@@ -1,3 +1,5 @@
+import { TITLE_ART } from './titleArt';
+
 // Title identity: one distinct glyph + one accent colour per title.
 //
 // Replaces the old plate system, which gave every title in a source the SAME
@@ -11,28 +13,25 @@
 // glow. Single colour so a glyph sits dark on a solid pastel surface, the same
 // way the shop's item tiles do.
 
-/* ── Accent palette ──────────────────────────────────────────────────────────
-   Every hue is a v2 pastel in the same family as cyan #D4F36B / lime #D4F36B /
-   purple #141416, and every one is used as a SURFACE with dark ink on top --
-   the v2 rule, because these pastels are illegible as text. Soft enough to sit
-   quietly on a black profile, saturated enough to be worth flexing. */
+/* ── Accent palette (UI v3, Nov 2026) ───────────────────────────────────────
+   Only the five Phase pastels, each a SURFACE with its own dark ink (pastels
+   are never text). The chip's main colour comes from RARITY (TitlePlate.js);
+   the accent is the title's personal colour — it fills the coin on legendary
+   and mythic chips and the whole card in the box-opening reveal, so two
+   mythics never look like the same object. No purple, no greys. */
 export const ACCENTS = {
-  mist:   { surface: '#AEB7B8', ink: '#232B2C' },
-  slate:  { surface: '#9FB0C3', ink: '#1E2730' },
-  ice:    { surface: '#C7E4EA', ink: '#1C3034' },
-  cyan:   { surface: '#D4F36B', ink: '#2B3A06' },
-  teal:   { surface: '#8FD3C4', ink: '#143029' },
-  sage:   { surface: '#BFD9A0', ink: '#243208' },
-  lime:   { surface: '#D4F36B', ink: '#2B3A06' },
-  sand:   { surface: '#E8D9A8', ink: '#352C10' },
-  peach:  { surface: '#F0C9A8', ink: '#3A2614' },
-  rose:   { surface: '#E8B4B8', ink: '#3A1F22' },
-  purple: { surface: '#141416', ink: '#231D3A' },
-  indigo: { surface: '#9AA8D4', ink: '#1C2340' },
+  lime:  { surface: '#D4F36B', ink: '#2B3A06' },
+  sun:   { surface: '#FFD25E', ink: '#4A3500' },
+  coral: { surface: '#FF9F82', ink: '#4D1A0B' },
+  sky:   { surface: '#9DD3F7', ink: '#0B2E45' },
+  pink:  { surface: '#F6B3CE', ink: '#4B1530' },
 };
 
+// Live titles take their art from titleArt.js (generated from
+// Titles/source/titles.mjs — the design spec). The tables below are the
+// fallback for retired titles that may still sit in someone's inventory.
 export function accentFor(key) {
-  return ACCENTS[TITLE_VISUALS[key]?.accent] || ACCENTS.mist;
+  return ACCENTS[TITLE_ART[key]?.accent] || ACCENTS[TITLE_VISUALS[key]?.accent] || ACCENTS.sky;
 }
 
 /* ── Glyph geometry ──────────────────────────────────────────────────────────
@@ -145,102 +144,116 @@ const GLYPHS = {
    you climb, which gives the family a direction without changing its shape. */
 export const TITLE_VISUALS = {
   /* shop · common -- neutral/cool, intentionally unremarkable */
-  title_starter:     { glyph: 'g_dot',       accent: 'mist'   },
-  title_novice:      { glyph: 'g_chevron',   accent: 'mist'   },
-  title_grinder:     { glyph: 'g_grind',     accent: 'slate'  },
-  title_routine:     { glyph: 'g_loop',      accent: 'slate'  },
-  title_steady:      { glyph: 'g_level',     accent: 'mist'   },
-  title_early_bird:  { glyph: 'g_sunrise',   accent: 'sand'   },
+  title_starter:     { glyph: 'g_dot',       accent: 'sun'   },
+  title_novice:      { glyph: 'g_chevron',   accent: 'coral'   },
+  title_grinder:     { glyph: 'g_grind',     accent: 'sky'  },
+  title_routine:     { glyph: 'g_loop',      accent: 'lime'  },
+  title_steady:      { glyph: 'g_level',     accent: 'sky'   },
+  title_early_bird:  { glyph: 'g_sunrise',   accent: 'coral'   },
   /* shop · rare */
-  title_consistent:  { glyph: 'g_bars',      accent: 'sage'   },
-  title_relentless:  { glyph: 'g_dblchev',   accent: 'peach'  },
-  title_focused:     { glyph: 'g_target',    accent: 'ice'    },
-  title_ironclad:    { glyph: 'g_shield',    accent: 'slate'  },
-  title_momentum:    { glyph: 'g_speed',     accent: 'teal'   },
-  title_unbroken:    { glyph: 'g_chain',     accent: 'indigo' },
+  title_consistent:  { glyph: 'g_bars',      accent: 'pink'   },
+  title_relentless:  { glyph: 'g_dblchev',   accent: 'sky'  },
+  title_focused:     { glyph: 'g_target',    accent: 'coral'    },
+  title_ironclad:    { glyph: 'g_shield',    accent: 'pink'  },
+  title_momentum:    { glyph: 'g_speed',     accent: 'coral'   },
+  title_unbroken:    { glyph: 'g_chain',     accent: 'lime' },
   /* shop · epic */
-  title_disciplined: { glyph: 'g_grid',      accent: 'cyan'   },
-  title_monk:        { glyph: 'g_lotus',     accent: 'sage'   },
-  title_machine:     { glyph: 'g_cog',       accent: 'slate'  },
-  title_untouchable: { glyph: 'g_prism',     accent: 'ice'    },
-  title_architect:   { glyph: 'g_compass',   accent: 'purple' },
+  title_disciplined: { glyph: 'g_grid',      accent: 'lime'   },
+  title_monk:        { glyph: 'g_lotus',     accent: 'sky'   },
+  title_machine:     { glyph: 'g_cog',       accent: 'coral'  },
+  title_untouchable: { glyph: 'g_prism',     accent: 'sun'    },
+  title_architect:   { glyph: 'g_compass',   accent: 'sky' },
   /* shop · legendary */
-  title_immovable:   { glyph: 'g_mountain',  accent: 'teal'   },
-  title_paragon:     { glyph: 'g_laurel',    accent: 'lime'   },
-  title_ascendant:   { glyph: 'g_ascend',    accent: 'cyan'   },
-  title_zenith:      { glyph: 'g_zenith',    accent: 'sand'   },
+  title_immovable:   { glyph: 'g_mountain',  accent: 'lime'   },
+  title_paragon:     { glyph: 'g_laurel',    accent: 'coral'   },
+  title_ascendant:   { glyph: 'g_ascend',    accent: 'coral'   },
+  title_zenith:      { glyph: 'g_zenith',    accent: 'pink'   },
   /* shop · mythic */
-  title_apex_mind:   { glyph: 'g_mind',      accent: 'purple' },
-  title_eternal:     { glyph: 'g_infinity',  accent: 'cyan'   },
+  title_apex_mind:   { glyph: 'g_mind',      accent: 'pink' },
+  title_eternal:     { glyph: 'g_infinity',  accent: 'sky'   },
   title_the_standard:{ glyph: 'g_standard',  accent: 'lime'   },
 
-  /* streak ladder -- cool mist at day 10, warming through sand/peach/rose as
-     the streak gets genuinely hard, ending on lime at 1000 days. */
-  streak_rookie:            { glyph: 'g_spark',     accent: 'mist'   },
-  streak_contender:         { glyph: 'g_twobar',    accent: 'mist'   },
-  streak_cooking:           { glyph: 'g_pot',       accent: 'sage'   },
-  streak_burning:           { glyph: 'g_flame1',    accent: 'sand'   },
-  streak_locked:            { glyph: 'g_lock',      accent: 'slate'  },
-  streak_aflame:            { glyph: 'g_flame2',    accent: 'peach'  },
-  streak_agony:             { glyph: 'g_bolt',      accent: 'rose'   },
-  streak_blaze:             { glyph: 'g_flame3',    accent: 'peach'  },
-  streak_interlocked:       { glyph: 'g_interlock', accent: 'indigo' },
-  streak_incinerate:        { glyph: 'g_flamering', accent: 'rose'   },
-  streak_infernal:          { glyph: 'g_trident',   accent: 'rose'   },
-  streak_ethereal:          { glyph: 'g_wisp',      accent: 'ice'    },
-  streak_unreal:            { glyph: 'g_burst',     accent: 'purple' },
+  /* streak ladder -- warm (sun/coral/pink) like a fire, ending on lime, the
+     brand colour, at 1000 days. */
+  streak_rookie:            { glyph: 'g_spark',     accent: 'sun'   },
+  streak_contender:         { glyph: 'g_twobar',    accent: 'sun'   },
+  streak_cooking:           { glyph: 'g_pot',       accent: 'coral'   },
+  streak_burning:           { glyph: 'g_flame1',    accent: 'coral'   },
+  streak_locked:            { glyph: 'g_lock',      accent: 'sun'  },
+  streak_aflame:            { glyph: 'g_flame2',    accent: 'coral'  },
+  streak_agony:             { glyph: 'g_bolt',      accent: 'pink'   },
+  streak_blaze:             { glyph: 'g_flame3',    accent: 'sun'  },
+  streak_interlocked:       { glyph: 'g_interlock', accent: 'lime' },
+  streak_incinerate:        { glyph: 'g_flamering', accent: 'coral'   },
+  streak_infernal:          { glyph: 'g_trident',   accent: 'pink'   },
+  streak_ethereal:          { glyph: 'g_wisp',      accent: 'sky'    },
+  streak_unreal:            { glyph: 'g_burst',     accent: 'pink' },
   streak_sovereign_overlord:{ glyph: 'g_crown',     accent: 'lime'   },
 
-  /* hours ladder -- stays in the cool half of the palette throughout, so an
-     hours title never reads as a streak title at a glance. */
-  hours_timekeeper:    { glyph: 'g_clock',     accent: 'mist'   },
-  hours_chronos:       { glyph: 'g_hourglass', accent: 'slate'  },
-  hours_temporal_drift:{ glyph: 'g_drift',     accent: 'ice'    },
-  hours_timeless:      { glyph: 'g_noHands',   accent: 'teal'   },
-  hours_era_weaver:    { glyph: 'g_weave',     accent: 'indigo' },
-  hours_void_walker:   { glyph: 'g_void',      accent: 'purple' },
-  hours_lord_of_time:  { glyph: 'g_timecrown', accent: 'cyan'   },
-  hours_chrono_archon: { glyph: 'g_orbit',     accent: 'indigo' },
-  hours_eternitys_edge:{ glyph: 'g_edge',      accent: 'cyan'   },
+  /* hours ladder -- sky/lime (Focus colours), so an hours title never reads
+     as a streak title at a glance. */
+  hours_timekeeper:    { glyph: 'g_clock',     accent: 'sky'   },
+  hours_chronos:       { glyph: 'g_hourglass', accent: 'lime'  },
+  hours_temporal_drift:{ glyph: 'g_drift',     accent: 'sky'    },
+  hours_timeless:      { glyph: 'g_noHands',   accent: 'lime'   },
+  hours_era_weaver:    { glyph: 'g_weave',     accent: 'lime' },
+  hours_void_walker:   { glyph: 'g_void',      accent: 'sky' },
+  hours_lord_of_time:  { glyph: 'g_timecrown', accent: 'sun'   },
+  hours_chrono_archon: { glyph: 'g_orbit',     accent: 'lime' },
+  hours_eternitys_edge:{ glyph: 'g_edge',      accent: 'sky'   },
 
   /* loot-box titles */
-  title_savage:      { glyph: 'g_fang',     accent: 'rose'   },
-  title_phantom:     { glyph: 'g_phantom',  accent: 'slate'  },
-  title_vandal:      { glyph: 'g_vandal',   accent: 'peach'  },
-  title_anomaly:     { glyph: 'g_anomaly',  accent: 'purple' },
-  title_enforcer:    { glyph: 'g_enforcer', accent: 'indigo' },
-  title_god_complex: { glyph: 'g_halo',     accent: 'sand'   },
-  title_anti_hero:   { glyph: 'g_antihero', accent: 'rose'   },
-  title_cataclysm:   { glyph: 'g_impact',   accent: 'cyan'   },
-  title_executioner: { glyph: 'g_axe',      accent: 'slate'  },
+  title_savage:      { glyph: 'g_fang',     accent: 'coral'   },
+  title_phantom:     { glyph: 'g_phantom',  accent: 'pink'  },
+  title_vandal:      { glyph: 'g_vandal',   accent: 'lime'  },
+  title_anomaly:     { glyph: 'g_anomaly',  accent: 'pink' },
+  title_enforcer:    { glyph: 'g_enforcer', accent: 'sky' },
+  title_god_complex: { glyph: 'g_halo',     accent: 'sun'   },
+  title_anti_hero:   { glyph: 'g_antihero', accent: 'coral'   },
+  title_cataclysm:   { glyph: 'g_impact',   accent: 'lime'   },
+  title_executioner: { glyph: 'g_axe',      accent: 'coral'  },
   /* shop · rotation drop (Nov 2026) */
-  title_ironvow:     { glyph: 'g_anvil',     accent: 'slate'  },
-  title_duskrunner:  { glyph: 'g_dusk',      accent: 'peach'  },
-  title_coldforged:  { glyph: 'g_snow',      accent: 'ice'    },
-  title_stillwater:  { glyph: 'g_still',     accent: 'mist'   },
-  title_nightwatch:  { glyph: 'g_eye',       accent: 'indigo' },
-  title_razorline:   { glyph: 'g_razor',     accent: 'rose'   },
-  title_wolfblood:   { glyph: 'g_wolf',      accent: 'sand'   },
-  title_tidebreaker: { glyph: 'g_tide',      accent: 'teal'   },
-  title_skyrender:   { glyph: 'g_split',     accent: 'cyan'   },
-  title_blackvault:  { glyph: 'g_vault',     accent: 'slate'  },
-  title_suncaller:   { glyph: 'g_sun',       accent: 'sand'   },
-  title_thornking:   { glyph: 'g_thorn',     accent: 'sage'   },
-  title_kingslayer:  { glyph: 'g_blade',     accent: 'rose'   },
-  title_voidmonarch: { glyph: 'g_voidcrown', accent: 'purple' },
-  title_last_light:  { glyph: 'g_lastlight', accent: 'lime'   },
-  title_titanheart:  { glyph: 'g_titan',     accent: 'peach'  },
+  title_ironvow:     { glyph: 'g_anvil',     accent: 'sun'  },
+  title_duskrunner:  { glyph: 'g_dusk',      accent: 'coral'  },
+  title_coldforged:  { glyph: 'g_snow',      accent: 'sky'    },
+  title_stillwater:  { glyph: 'g_still',     accent: 'lime'   },
+  title_nightwatch:  { glyph: 'g_eye',       accent: 'sun' },
+  title_razorline:   { glyph: 'g_razor',     accent: 'lime'   },
+  title_wolfblood:   { glyph: 'g_wolf',      accent: 'coral'   },
+  title_tidebreaker: { glyph: 'g_tide',      accent: 'lime'   },
+  title_skyrender:   { glyph: 'g_split',     accent: 'sun'   },
+  title_blackvault:  { glyph: 'g_vault',     accent: 'lime'  },
+  title_suncaller:   { glyph: 'g_sun',       accent: 'sun'   },
+  title_thornking:   { glyph: 'g_thorn',     accent: 'lime'   },
+  title_kingslayer:  { glyph: 'g_blade',     accent: 'pink'   },
+  title_voidmonarch: { glyph: 'g_voidcrown', accent: 'sky' },
+  title_last_light:  { glyph: 'g_lastlight', accent: 'sun'   },
+  title_titanheart:  { glyph: 'g_titan',     accent: 'coral'  },
 };
 
 /* One renderer for all 56. `size` is the rendered box; the geometry is authored
    in a 48x48 space exactly like ShopIcons.js. */
-export function TitleGlyph({ titleKey, size = 16, className = '', strokeWidth = 3.6 }) {
-  const paths = GLYPHS[TITLE_VISUALS[titleKey]?.glyph] || GLYPHS.g_dot;
+// Rendered in the Phase "Chunk" style (src/art/phaseArt.js): fat round strokes
+// with an embossed drop under them, so a title glyph reads as a pressed sticker
+// like every other Phase icon instead of thin clip-art line work.
+export function TitleGlyph({ titleKey, size = 16, className = '', strokeWidth = 4.2, emboss = true }) {
+  const art = TITLE_ART[titleKey];
+  const paths = art?.glyph || GLYPHS[TITLE_VISUALS[titleKey]?.glyph] || GLYPHS.g_dot;
+  const k = art?.scale ?? 1;
+  const sw = Math.max(strokeWidth, 4.2);
+  const t = k === 1 ? '' : `translate(${24 - 24 * k} ${24 - 24 * k}) scale(${k})`;
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} className={className}
-      fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+    <svg viewBox="-1 -1 50 52" width={size} height={size} className={className}
+      fill="none" stroke="currentColor" strokeWidth={sw}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {paths.map((d, i) => <path key={i} d={d} />)}
+      {emboss && (
+        <g transform={`translate(0 2.6) ${t}`} opacity="0.32">
+          {paths.map((d, i) => <path key={i} d={d} />)}
+        </g>
+      )}
+      <g transform={t || undefined}>
+        {paths.map((d, i) => <path key={i} d={d} />)}
+      </g>
     </svg>
   );
 }

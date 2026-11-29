@@ -150,7 +150,7 @@ export default function DashboardLayout() {
 
       {/* Mobile bottom nav — lab: floating ink pill, white active disc */}
       <nav className="fixed bottom-0 left-0 right-0 md:hidden z-[9999] flex justify-center" data-testid="mobile-nav" style={{ pointerEvents: 'none' }}>
-        <div className="ph-nav mb-6 rounded-full p-1.5 flex items-center gap-1 shadow-[var(--gm-shadow-nav)]" style={{ pointerEvents: 'auto' }}>
+        <div className="ph-nav ph-nav-safe rounded-full p-1.5 flex items-center gap-1 shadow-[var(--gm-shadow-nav)]" style={{ pointerEvents: 'auto' }}>
           {isGameMode && (
             <button
               onClick={() => setProfileOpen(true)}

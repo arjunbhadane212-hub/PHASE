@@ -298,15 +298,16 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="fixed inset-0 z-[9999] flex flex-col items-center justify-center px-6"
+        className="screen-fit z-[9999]"
         style={{ backgroundColor: '#D4F36B' }}
         data-testid="session-complete"
       >
+        <div className="screen-fit-inner text-center">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-          className="w-16 h-16 rounded-[20px] flex items-center justify-center mb-6"
+          className="w-16 h-16 rounded-[20px] flex items-center justify-center mb-6 flex-none"
           style={{ background: '#2B3A06' }}
         >
           <Check className="w-[30px] h-[30px] text-[#D4F36B]" strokeWidth={3} />
@@ -368,6 +369,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
         >
           Back
         </motion.button>
+        </div>
       </motion.div>
     );
   }
@@ -557,7 +559,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center px-6"
+      className="screen-fit z-[9999]"
       style={{ backgroundColor: aura.bg }}
       data-testid="focus-session"
     >
@@ -598,6 +600,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
         </button>
       )}
 
+      <div className="screen-fit-inner">
       {/* One of 5 full-screen timer styles, chosen at random per session
           (styleIdx). The screen is deliberately stripped — nothing above the
           timer pulls you away. */}
@@ -645,6 +648,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
       >
         Abandon Session
       </motion.button>
+      </div>
 
       {/* Abandon confirmation modal */}
       <AnimatePresence>

@@ -1170,13 +1170,14 @@ function LevelUpCelebration({ data, onDismiss }) {
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
-      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden"
+      className="screen-fit z-[9999]"
       style={{ backgroundColor: '#D4F36B' }}
       onClick={onDismiss} data-testid="level-up-celebration"
     >
-      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />
+      <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none" />
 
-      <div className="relative text-center px-8 z-10">
+      <div className="screen-fit-inner">
+      <div className="relative text-center z-10">
         {/* Eyebrow */}
         <motion.p
           initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
@@ -1251,6 +1252,7 @@ function LevelUpCelebration({ data, onDismiss }) {
         >
           Tap anywhere to continue
         </motion.p>
+      </div>
       </div>
     </motion.div>
   );

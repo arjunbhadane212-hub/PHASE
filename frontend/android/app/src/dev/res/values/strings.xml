@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Phase Dev</string>
+    <string name="title_activity_main">Phase Dev</string>
+    <string name="package_name">app.phasehabits.phase.dev</string>
+    <string name="custom_url_scheme">app.phasehabits.phase.dev</string>
+</resources>
