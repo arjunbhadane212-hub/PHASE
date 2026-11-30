@@ -11,7 +11,7 @@
 // Every drawing is its own object for its own name — Agony is a heart broken
 // clean in two, Blaze is a bonfire on logs, Kingslayer is a dagger in a crown.
 // ─────────────────────────────────────────────────────────────────────────────
-import { slab, tone, mix, capsule, star, poly, circle, GOLD, WHITE, INK } from './phaseArt';
+import { slab, tone, mix, capsule, star, poly, circle, GOLD, WHITE, INK, FLAME } from './phaseArt';
 
 /* ── drawing helpers ─────────────────────────────────────────────────────── */
 const f = (n) => +n.toFixed(2);
@@ -48,13 +48,15 @@ const CREAM = '#FFF1BF';
 /* ── shared objects ──────────────────────────────────────────────────────── */
 // The title flame: one clean silhouette with a single side tongue (wide enough
 // to read as a tongue, never a crack), a gold core and a cream heart.
-const FLAME_D = 'M50 4C56 18 70 26 76 40C82 52 80 68 72 78C66 86 58 90 50 90C42 90 34 86 28 78C20 68 18 54 24 42C27 50 32 54 38 54C34 40 38 22 50 4Z';
-const FLAME_CORE = 'M50 44C56 54 65 60 65 71C65 81 58 87 50 87C42 87 35 81 35 71C35 61 44 55 50 44Z';
-const FLAME_HEART = 'M50 66C54 71 57 75 57 79C57 84 54 87 50 87C46 87 43 84 43 79C43 75 46 71 50 66Z';
+// The title flame IS the app flame (art/phaseArt.js FLAME), so every fire title
+// matches the streak flame.
+const FLAME_D = FLAME.d;
+const FLAME_CORE = FLAME.core;
+const FLAME_HEART = FLAME.heart;
 // A full flame (orange body · gold core · cream heart). c = body tone.
-function flame(c = T.fire, core = '#FFC23D', heart = CREAM) {
+function flame(c = tone(FLAME.body), core = '#FFC23D', heart = CREAM) {
   return slab(FLAME_D, c, {
-    hi: capsule(31, 60, 33, 50, 3.4),
+    hi: FLAME.hi,
     inner: () => `${P(FLAME_CORE, core)}${heart ? P(FLAME_HEART, heart) : ''}`,
   });
 }

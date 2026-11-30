@@ -156,8 +156,7 @@ export const MOTIF = {
   hammer: (c) => `<g transform="rotate(-38 50 50)">${P(rrect(31, 27, 38, 15, 4), c || W)}${P(rrect(45.5, 41, 9, 33, 4), c || W)}</g>`,
   bolt: (c) => P('M57 23L35 53H49L43 76L66 44H52Z', c || W),
   flag: (c) => `${S('M37 25V74', c || W, 5)}${P('M40 27C48 22 56 32 67 27V50C56 55 48 45 40 50Z', c || '#F0525A')}${P(circle(37, 23, 3.5), c || W)}`,
-  flame: (c) => `${P('M50 21C56 33 68 38 68 55C68 67 60 75 50 75C40 75 32 67 32 55C32 47 36 42 40 38C40 46 44 50 48 50C46 40 46 30 50 21Z', c || W)}`
-    + `${c ? '' : P('M50 52C54 57 58 59 58 65C58 70 54 73 50 73C46 73 42 70 42 65C42 60 46 57 50 52Z', '#FFC23D')}`,
+  flame: (c) => `<g transform="translate(23 22) scale(0.54)">${P(FLAME.d, c || W)}${c ? '' : P(FLAME.core, '#FFC23D')}</g>`,
   swords: (c) => { const sw = (rot) => `<g transform="rotate(${rot} 50 50)">${P('M50 17L55 24V56H45V24Z', c || W)}${P(rrect(38, 55, 24, 6, 3), c || '#FFC23D')}${P(rrect(47, 60, 6, 11, 2), c || W)}${P(circle(50, 74, 3.6), c || '#FFC23D')}</g>`; return sw(-38) + sw(38); },
   claws: (c) => [-13, 0, 13].map((dx) => `<g transform="translate(${dx} 0)">${P('M58 20C61 40 55 58 40 77C47 59 50 41 52 21Z', c || W)}</g>`).join(''),
   trophy: (c) => `${S('M35 30C24 30 24 45 37 47', c || W, 5)}${S('M65 30C76 30 76 45 63 47', c || W, 5)}`
@@ -275,7 +274,19 @@ const SHIELD_D = 'M50 8L84 18V46C84 67 70 81 50 91C30 81 16 67 16 46V18Z';
 const HEART_D = 'M50 86C36 76 12 60 12 38C12 25 22 15 34 15C42 15 47 20 50 25C53 20 58 15 66 15C78 15 88 25 88 38C88 60 64 76 50 86Z';
 const BOLT_D = 'M60 6L18 56H44L36 94L82 40H56Z';
 const STAR4_D = star(4, 44, 13, 50, 50);
-const FLAME_D = 'M50 5C60 21 79 30 79 58C79 78 66 92 50 92C34 92 21 78 21 58C21 44 28 35 35 29C35 42 41 48 47 48C43 32 44 18 50 5Z';
+// THE PHASE FLAME (Dec 2026) — one drawing for every flame in the app: streak
+// card, home, the mono Flame icon, the rank-6 emblem, the Apex league crest and
+// the fire titles. Plump teardrop body, tip curling over to the right, ONE wide
+// side tongue (wide enough to read as a tongue, never a crack), a gold inner
+// flame that leans the same way, a cream heart.
+export const FLAME = {
+  d: 'M60 4C64 20 82 30 82 58C82 78 68 92 50 92C32 92 18 79 18 60C18 46 23 36 28 28C30 38 34 43 40 45C37 31 43 15 60 4Z',
+  core: 'M55 40C60 53 70 59 70 72C70 83 61 90 50 90C39 90 30 83 30 72C30 62 37 55 42 51C43 57 46 60 50 60C48 53 49 46 55 40Z',
+  heart: 'M51 64C55 70 59 74 59 79C59 85 55 89 50 89C45 89 41 85 41 79C41 74 46 70 51 64Z',
+  hi: 'M27.27 62.42L28.27 52.42A3.4 3.4 0 0 0 21.51 51.75L20.51 61.75A3.4 3.4 0 0 0 27.27 62.42Z',
+  body: '#FF8A2B',
+};
+const FLAME_D = FLAME.d;
 const CROWN_D = 'M14 76L10 26L32 44L50 14L68 44L90 26L86 76Z';
 const CLOCK_D = circle(50, 55, 36);
 const TAG_D = 'M10 26H64L90 50L64 74H10Z';
@@ -300,8 +311,8 @@ export const GAME = {
     mono: { d: [GEM_D], cut: ['M11 40H89', 'M39 40L50 88L61 40', 'M29 18L39 40', 'M71 18L61 40'] },
   },
   flame: {
-    art: () => slab(FLAME_D, tone('#FF7A3D'), { inner: () => `${P('M50 46C57 55 66 60 66 72C66 83 59 90 50 90C41 90 34 83 34 72C34 64 39 59 43 55C44 61 47 63 50 63C49 57 48 51 50 46Z', '#FFC23D')}${P('M50 70C54 74 57 77 57 81C57 85 54 88 50 88C46 88 43 85 43 81C43 77 46 74 50 70Z', '#FFF1BF')}` , hi: 'M28 40L40 28L44 32L32 46Z' }),
-    mono: { d: [FLAME_D], cut: ['M50 62C55 68 58 72 58 77C58 82 54 85 50 85C46 85 42 82 42 77C42 72 45 68 50 62Z'] , cutFill: true },
+    art: () => slab(FLAME_D, tone(FLAME.body), { hi: FLAME.hi, inner: () => `${P(FLAME.core, '#FFC23D')}${P(FLAME.heart, '#FFF1BF')}` }),
+    mono: { d: [FLAME_D], cut: ['M51 62C56 69 60 73 60 79C60 85 55 88 50 88C45 88 40 85 40 79C40 73 46 69 51 62Z'], cutFill: true },
   },
   xp: {
     art: () => slab(STAR4_D, tone('#FFC23D'), { r: 9, hi: 'M42 6H50V40H42Z', inner: () => P(circle(50, 50, 7), '#FFF1BF') }),
