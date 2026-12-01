@@ -38,7 +38,7 @@ function OddsBar({ box }) {
 }
 
 // =============================================================================
-// Large box illustration — the shared v2 crystal-box art, scaled up.
+// Large box illustration — the shared 3D gift-box art (PhaseBoxArt), scaled up.
 // =============================================================================
 function LargeBoxArt({ boxId }) {
   return (

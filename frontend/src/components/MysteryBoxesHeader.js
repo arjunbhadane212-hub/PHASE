@@ -84,7 +84,7 @@ function FeaturedVault({ box, meta, gems, onOpen }) {
         </div>
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span className="font-label text-[12px] font-black uppercase tracking-[0.2em]" style={{ color: t.accent }}>
+            <span className="font-label text-[12px] font-black uppercase tracking-[0.2em]" style={{ color: t.text || t.accent }}>
               {box.label} · Featured
             </span>
           </div>
@@ -138,7 +138,7 @@ function Vault({ box, meta, gems, onOpen }) {
         <PhaseBoxArt tier={box.id} className="w-[78px] h-[78px]" />
       </div>
       <div className="px-4 pb-4 flex flex-col flex-1">
-        <span className="font-label text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: t.accent }}>
+        <span className="font-label text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: t.text || t.accent }}>
           {box.label}
         </span>
         <h3 className="font-display font-black text-[color:var(--gm-ink)] text-[17px] leading-tight mt-0.5">{meta.name}</h3>

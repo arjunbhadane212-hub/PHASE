@@ -303,6 +303,59 @@ function gear(n = 8, R = 45, r = 34, cx = 50, cy = 50) {
 const GEAR_D = gear();
 const BOX_TOP = 'M50 8L88 26L50 44L12 26Z', BOX_L = 'M12 26L50 44V92L12 74Z', BOX_R = 'M50 44L88 26V74L50 92Z';
 
+/* ══════════════════════════════════════════════════════════════════════════
+   LOOT BOXES (Dec 2026) — Starter / Delta / Phase as clean 3D gift boxes.
+   2:1 isometric, three flat-shaded faces (lid top lit, left base, right shade),
+   two ribbons crossing over the lid, the tier emblem on a medallion where they
+   meet. Deliberately NOT cartoony: no planks, studs, keyholes or gloss.
+   Split into BODY / LID / GLOW so components/PhaseBoxArt can lift the lid off
+   during the opening. 120×120 grid. Ladder: Starter grey · Delta sky · Phase
+   charcoal with gold ribbon + trim and a lime gem.
+   ════════════════════════════════════════════════════════════════════════ */
+export const BOX3D = {
+  starter: { body: '#D9D5C9', ribbon: '#8F8A7E', emblem: 'ring', glow: '#FFF3D6' },
+  delta:   { body: '#3E9EE3', ribbon: '#FFFFFF', emblem: 'delta', glow: '#DDF2FF' },
+  phase:   { body: '#24242B', ribbon: '#F5B93A', emblem: 'gem', glow: '#EAFBB0', trim: '#F5B93A' },
+};
+const BF = (d, c) => `<path d="${d}" fill="${c}"/>`;
+function boxGlyph(kind, c) {
+  if (kind === 'ring') return `<path d="${circle(0, 0, 6.5)}" fill="none" stroke="${c}" stroke-width="3.4"/>`;
+  if (kind === 'delta') return `<path d="M0 -8.5L8.5 6.5H-8.5Z" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+  const lime = '#C9EC5A';
+  return `<path d="M0 -9.5L8.5 0L0 9.5L-8.5 0Z" fill="${lime}" stroke="${lime}" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<path d="M0 -9.5L-8.5 0H0Z" fill="${mix(lime, '#FFFFFF', 0.45)}"/><path d="M0 9.5L8.5 0H0Z" fill="${mix(lime, '#000000', 0.18)}"/>`;
+}
+const boxCache = {};
+export function boxArt(tier) {
+  const key = BOX3D[tier] ? tier : 'starter';
+  if (boxCache[key]) return boxCache[key];
+  const t = BOX3D[key];
+  const base = t.body;
+  const left = base, right = mix(base, '#000000', 0.2), top = mix(base, '#FFFFFF', key === 'phase' ? 0.12 : 0.26);
+  const edge = mix(base, '#FFFFFF', key === 'phase' ? 0.22 : 0.45);
+  const rb = t.ribbon, rbR = mix(rb, '#000000', 0.18), rbT = mix(rb, '#FFFFFF', 0.15);
+  const T = 'M60 20L102 41L60 62L18 41Z', LL = 'M18 41L60 62V72L18 51Z', LR = 'M60 62L102 41V51L60 72Z';
+  const BL = 'M21 52.5L60 72V110L21 90.5Z', BR = 'M60 72L99 52.5V90.5L60 110Z';
+  const strip = (x0, x1, y0, sl, h) => `M${x0} ${y0}L${x1} ${y0 + (x1 - x0) * sl}V${y0 + (x1 - x0) * sl + h}L${x0} ${y0 + h}Z`;
+  const ribBody = BF(strip(37, 43, 61.5, 0.5, 38), rb) + BF(strip(77, 83, 63.5, -0.5, 38), rbR);
+  const ribLid = BF(strip(37, 43, 50.5, 0.5, 10), rb) + BF(strip(77, 83, 53.5, -0.5, 10), rbR)
+    + BF('M36 50L42 53L84 32L78 29Z', rbT) + BF('M78 53L84 50L42 29L36 32Z', rbT);
+  const ink = key === 'starter' ? '#FFFFFF' : key === 'delta' ? base : null;
+  const medal = `<g transform="translate(60 41)"><ellipse cx="0" cy="1.6" rx="11.5" ry="6.2" fill="${mix(rb, '#000000', 0.3)}"/><ellipse cx="0" cy="0" rx="11.5" ry="6.2" fill="${rb}"/>`
+    + `<g transform="scale(1 0.55)">${boxGlyph(t.emblem, ink)}</g></g>`;
+  const body = `<ellipse cx="60" cy="109" rx="44" ry="7" fill="rgba(0,0,0,.14)"/>`
+    + BF(BL, left) + BF(BR, right) + ribBody
+    + `<path d="M60 72V110" stroke="${mix(right, '#000000', 0.12)}" stroke-width="1"/>`;
+  let lid = BF(LL, left) + BF(LR, right) + BF(T, top) + ribLid + medal
+    + `<path d="M18 41L60 62L102 41" fill="none" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if (t.trim) lid += `<path d="M18 51L60 72L102 51" fill="none" stroke="${t.trim}" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 41L60 20L102 41" fill="none" stroke="${t.trim}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  const glow = `<path d="M22 52L8 -8H112L98 52Z" fill="${t.glow}" opacity="0.45"/>`
+    + BF('M60 33L99 52.5L60 72L21 52.5Z', mix(base, '#000000', 0.45)) + BF('M60 42L80 52.5L60 63L40 52.5Z', t.glow);
+  boxCache[key] = { body, lid, glow };
+  return boxCache[key];
+}
+export const boxArtClosed = (tier) => { const b = boxArt(tier); return b.body + b.lid; };
+
 export const GAME = {
   gem: {
     art: () => { const t = tone('#3FB6F2'); return `${P(GEM_D, t.deep, ' transform="translate(0 5)"')}${P(GEM_D, t.base)}`
@@ -331,10 +384,9 @@ export const GAME = {
     mono: { d: [HEART_D], cut: ['M50 36V62M37 49H63'] },
   },
   box: {
-    art: () => { const t = tone('#FF8A65'); const s = (d, c) => P(d, c); return `<g transform="translate(0 5)">${s(BOX_TOP, t.deep)}${s(BOX_L, t.deep)}${s(BOX_R, t.deep)}</g>`
-      + `${s(BOX_L, t.base)}${s(BOX_R, t.shade)}${s(BOX_TOP, t.light)}`
-      + `${P('M27 33L35 37V85L27 81Z', '#FFD25E')}${P('M65 37L73 33V81L65 85Z', '#E6B422')}${P('M27 33L65 15L73 19L35 37Z', '#FFE08A')}${P('M35 15L73 33L65 37L27 19Z', '#FFE08A')}`; },
-    mono: { d: [BOX_TOP, BOX_L, BOX_R], cut: ['M12 26L50 44L88 26', 'M50 44V92'] },
+    // the Boxes category icon = the Delta gift box, fitted to the 100 grid
+    art: () => `<g transform="translate(-1 -3) scale(0.85)">${boxArtClosed('delta').replace(/<ellipse cx="60" cy="109"[^>]*>/, '')}</g>`,
+    mono: { d: ['M50 14L85.7 31.85V40.35L83.15 41.6V73.9L50 90.5L16.85 73.9V41.6L14.3 40.35V31.85Z'], cut: ['M16 40.5L50 58.2L84 40.5', 'M50 58.2V90.5'] },
   },
   level: {
     // the rank-up insignia: three stacked chevrons on a shield
@@ -435,6 +487,41 @@ export const GAME = {
   },
 };
 export const GAME_NAMES = Object.keys(GAME);
+
+/* ══════════════════════════════════════════════════════════════════════════
+   AVATARS — the 15 default profile pictures. Same Chunk language as the rest
+   of the app: a full-bleed colour GROUND (side-lit like a slab — right half one
+   shade darker + a top-left light catch) with one of the app's own embossed
+   objects sitting on it as a medallion. No new drawings, so they can never
+   drift from the icon set. ids a01..a15 mirror users.avatar_id.
+   ════════════════════════════════════════════════════════════════════════ */
+const avGround = (bg) => {
+  const t = tone(bg);
+  return `<rect width="100" height="100" fill="${t.base}"/>`
+    + `<path d="${RIGHT}" fill="${t.shade}"/>`
+    + `<path d="${capsule(15, 24, 31, 11, 6)}" fill="${t.light}"/>`;
+};
+const avObj = (name, s = 0.6, cx = 50, cy = 52) => `<g transform="${about(s, cx, cy)}">${GAME[name].art()}</g>`;
+
+export const AVATARS = {
+  a01: () => avGround('#9DD3F7') + avObj('flame'),   // sky · flame
+  a02: () => avGround('#F6B3CE') + avObj('gem'),     // pink · gem
+  a03: () => avGround('#141416') + avObj('bolt'),    // ink · bolt
+  a04: () => avGround('#4FAEE6') + avObj('xp'),      // blue · star
+  a05: () => avGround('#F6B3CE') + avObj('crown'),   // pink · crown
+  a06: () => avGround('#D4F36B') + avObj('shield'),  // lime · shield
+  a07: () => avGround('#2FA89A') + avObj('trophy'),  // teal · trophy
+  a08: () => avGround('#9DD3F7') + avObj('sparkle'), // sky · sparkle
+  a09: () => avGround('#FF9F82') + avObj('sun'),     // coral · sun
+  a10: () => avGround('#D4F36B') + avObj('revive'),  // lime · heart
+  a11: () => avGround('#FFD25E') + avObj('brain'),   // sun · brain
+  a12: () => avGround('#F6B3CE') + avObj('game'),    // pink · controller
+  a13: () => avGround('#9DD3F7') + avObj('medal'),   // sky · medal
+  a14: () => avGround('#FF9F82') + avObj('home'),    // coral · house
+  a15: () => avGround('#FFD25E') + avObj('box'),     // sun · loot box
+};
+export const AVATAR_IDS = Object.keys(AVATARS);
+export function avatarArt(id) { return (AVATARS[id] || AVATARS.a01)(); }
 
 /* ── mono renderer (UI icons, currentColor) ─────────────────────────────────
    solid  = filled silhouette, details cut out (mask).
