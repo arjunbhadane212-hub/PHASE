@@ -72,6 +72,42 @@ function mergeAuthUser(authUser, profile) {
   };
 }
 
+// ── Referral / invite links ────────────────────────────────────────────────
+// An invite link carries ?ref=<username>. We stash it the moment the app opens
+// (before any sign-in), then once this device is authenticated accept_referral
+// auto-friends the inviter. Works for brand-new signups and for an existing
+// user who taps a friend's link.
+const REF_KEY = 'phase_ref';
+function captureReferral() {
+  try {
+    const ref = new URLSearchParams(window.location.search).get('ref');
+    if (ref && /^[a-z0-9_]{2,30}$/i.test(ref)) {
+      localStorage.setItem(REF_KEY, ref);
+      const u = new URL(window.location.href);
+      u.searchParams.delete('ref');
+      window.history.replaceState({}, '', u.toString());
+    }
+  } catch { /* no URL / storage — ignore */ }
+}
+let referralTried = false;
+async function maybeAcceptReferral(myUsername) {
+  if (referralTried) return;
+  let ref = null;
+  try { ref = localStorage.getItem(REF_KEY); } catch { /* ignore */ }
+  if (!ref) return;
+  if (myUsername && ref.toLowerCase() === String(myUsername).toLowerCase()) {
+    try { localStorage.removeItem(REF_KEY); } catch { /* ignore */ }
+    return;
+  }
+  referralTried = true;
+  try {
+    const { data } = await supabase.rpc('accept_referral', { p_ref_username: ref });
+    if (data) { try { localStorage.removeItem(REF_KEY); } catch { /* ignore */ } }
+  } catch {
+    referralTried = false; // transient — let a later load retry this session
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // null = checking, false = not auth, object = auth
   const [loading, setLoading] = useState(true);
@@ -123,6 +159,8 @@ export function AuthProvider({ children }) {
       }
     }
     setUser(merged);
+    // Honour a pending invite link now that we know who this is.
+    if (merged && merged.username) maybeAcceptReferral(merged.username);
     return merged;
   }, []);
 
@@ -136,6 +174,7 @@ export function AuthProvider({ children }) {
   }, [loadUser]);
 
   useEffect(() => {
+    captureReferral();
     checkAuth();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {

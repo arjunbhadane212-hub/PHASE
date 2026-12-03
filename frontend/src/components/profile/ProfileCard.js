@@ -5,6 +5,7 @@
 import { CalendarCheck, Sparkles, ArrowUpRight, Clock } from '../icons';
 import { PhaseBanner } from '../banners/PhaseBanners';
 import TierEmblem from '../TierEmblem';
+import Avatar from '../Avatar';
 import { FlameGlyph, XpGlyph } from './Sigil';
 import MotionRing from './MotionRing';
 import { rankInfo } from '../../data/levels';
@@ -68,12 +69,13 @@ export default function ProfileCard({ profile, variant = 'page', onViewFull }) {
       <div className={`relative z-10 ${compact ? 'px-5 -mt-10' : 'px-4 sm:px-6 -mt-14'}`}>
         {/* Avatar — ring + bloom coloured by rank, alive from Elite up. */}
         <div className="flex items-end justify-between gap-3 mb-4">
-          <div
-            className={`relative rounded-full flex items-center justify-center font-display font-black text-[color:var(--gm-ink)] bg-[color:var(--gm-badge)] ${compact ? 'w-20 h-20 text-xl' : 'w-24 h-24 sm:w-28 sm:h-28 text-2xl sm:text-3xl'}`}
-            style={{ border: '4px solid var(--gm-card)' }}
-            data-testid="profile-avatar"
-          >
-            {profile.first_name?.[0]}{profile.last_name?.[0]}
+          <div className="relative flex-none" data-testid="profile-avatar">
+            <Avatar
+              avatarId={profile.avatar_id}
+              name={`${profile.first_name || ''} ${profile.last_name || ''}`.trim()}
+              size={compact ? 80 : 104}
+              ring={{ width: 4, color: 'var(--gm-card)' }}
+            />
             {profile.equipped_animation && <MotionRing itemKey={profile.equipped_animation} />}
           </div>
           {compact && onViewFull && (

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, Users, ChevronRight, ChevronUp, ChevronDown, ArrowUp, ArrowDown, Check, Lock } from '../icons';
 import TierEmblem from '../TierEmblem';
+import Avatar from '../Avatar';
 import { EASE, fadeUp, staggerParent, reveal } from '../../lib/motion';
 import { tierInfo, LEADERBOARD_TIERS } from '../../data/leaderboardTiers';
 
@@ -37,11 +38,6 @@ function useCountdown(endsAt) {
     return () => clearInterval(i);
   }, [endsAt]);
   return label;
-}
-
-function initials(name) {
-  if (!name) return 'PH';
-  return name.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'PH';
 }
 
 // Work out exactly what this player needs to do — the single most engaging
@@ -201,10 +197,7 @@ export default function LeagueView({ data, user, onOpenProfile }) {
         ) : (
           <span className="w-7 text-center font-label text-sm font-bold text-[color:var(--gm-muted)] tabular-nums flex-shrink-0">{r.rank}</span>
         )}
-        <div className="w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-display font-black text-white flex-shrink-0"
-          style={{ backgroundColor: r.main_color || 'var(--gm-badge)' }}>
-          {initials(r.display_name)}
-        </div>
+        <Avatar avatarId={r.avatar_id} name={r.display_name} size={40} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <p className="text-[16px] font-sans font-bold text-[color:var(--gm-ink)] truncate">{r.display_name || 'Player'}</p>

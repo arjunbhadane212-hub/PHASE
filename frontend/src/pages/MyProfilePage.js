@@ -5,8 +5,10 @@ import { useAuth } from '../contexts/AuthContext';
 import Inventory from '../components/Inventory';
 import { useMode } from '../contexts/ModeContext';
 import { Link } from 'react-router-dom';
-import { Calendar, Shield, ExternalLink, Gem, X } from '../components/icons';
+import { Calendar, Shield, ExternalLink, Gem, X, Edit2 } from '../components/icons';
 import { PhaseBanner } from '../components/banners/PhaseBanners';
+import Avatar from '../components/Avatar';
+import AvatarPicker from '../components/profile/AvatarPicker';
 import { FlameGlyph, XpGlyph } from '../components/profile/Sigil';
 import { TitleBadge } from '../components/profile/FlexBadge';
 import MotionRing from '../components/profile/MotionRing';
@@ -21,6 +23,7 @@ export default function ProfilePanel({ open, onClose }) {
   // the chip above the stats renders at full fidelity. Owning, listing and
   // equipping everything else belongs to <Inventory />.
   const [equippedTitleObj, setEquippedTitleObj] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Read owned equippables from Supabase: shop_items + user_inventory joined
   // client-side (same pattern as SettingsPage 4b). Each item carries its real
@@ -45,7 +48,6 @@ export default function ProfilePanel({ open, onClose }) {
   // retired and the panel is the neutral theme surface, always. The --panel-*
   // names are kept so every child below still resolves without edits -- they
   // now just alias the gm tokens.
-  const avatarBg = 'var(--gm-badge)';
   const lowerBg = 'var(--gm-card)';
   const panelVars = {
     '--panel-ink': 'var(--gm-ink)',
@@ -99,16 +101,22 @@ export default function ProfilePanel({ open, onClose }) {
         <div className="relative -mt-10 rounded-t-3xl min-h-[60vh] px-5 pt-1 pb-8"
           style={{ backgroundColor: lowerBg, ...panelVars }}
           data-testid="panel-lower">
-          {/* Avatar */}
+          {/* Avatar — tap to change the picture */}
           <div className="flex items-end gap-4 mb-4 -mt-6">
-            <div
-              className="relative w-20 h-20 rounded-2xl flex items-center justify-center text-xl font-display font-black text-[color:var(--panel-ink)]"
-              style={{ backgroundColor: avatarBg, color: 'var(--gm-ink)', border: `4px solid ${lowerBg}`, boxShadow: '0 4px 20px rgba(0,0,0,0.25)' }}
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="relative flex-none active:scale-95 transition-transform"
+              style={{ filter: 'drop-shadow(0 4px 20px rgba(0,0,0,0.25))' }}
               data-testid="panel-avatar"
+              aria-label="Change profile picture"
             >
-              {user?.first_name?.[0]}{user?.last_name?.[0]}
+              <Avatar avatarId={user?.avatar_id} name={`${user?.first_name || ''} ${user?.last_name || ''}`.trim()} size={80} shape="rounded" ring={{ width: 4, color: lowerBg }} />
               {user?.equipped_animation && <MotionRing itemKey={user.equipped_animation} />}
-            </div>
+              <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--gm-ink)', border: `2px solid ${lowerBg}` }}>
+                <Edit2 className="w-3.5 h-3.5 text-[color:var(--gm-bg)]" strokeWidth={2.5} />
+              </span>
+            </button>
             <div className="pb-1 flex-1 min-w-0">
               <h2 className="text-lg font-display font-extrabold text-[color:var(--panel-ink)] truncate">{user?.first_name} {user?.last_name}</h2>
               <p className="text-xs text-[color:var(--panel-muted)]">@{user?.username}</p>
@@ -167,6 +175,7 @@ export default function ProfilePanel({ open, onClose }) {
           )}
         </div>
       </motion.div>
+      <AvatarPicker open={pickerOpen} onClose={() => setPickerOpen(false)} />
     </>
       )}
     </AnimatePresence>
