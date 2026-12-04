@@ -61,7 +61,7 @@ function PlanSection({ user }) {
 
   return (
     <motion.section {...reveal} className="mb-4 sm:mb-5" data-testid="plan-section">
-      <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Plan</h2>
+      <h2 className={`${SECTION_LABEL} mb-2`}>Plan</h2>
       <div className={`${CARD} p-3 sm:p-4 flex items-center gap-3 sm:gap-4`}>
         <div className="flex-1 min-w-0">
           <p className="font-sans font-semibold text-[color:var(--gm-ink)] text-sm sm:text-base">
@@ -139,7 +139,7 @@ function PrivacySafetySection({ user }) {
 
   return (
     <motion.section {...reveal} className="mb-4 sm:mb-5" data-testid="privacy-safety-section">
-      <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Privacy &amp; Safety</h2>
+      <h2 className={`${SECTION_LABEL} mb-2`}>Privacy &amp; Safety</h2>
 
       {/* Public profile visibility */}
       <div className={`${CARD} p-4 flex items-center justify-between gap-3`} data-testid="profile-visibility-toggle">
@@ -246,13 +246,13 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" data-testid="settings-page">
       <div className="max-w-2xl mx-auto animate-slide-up">
-        <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[color:var(--gm-ink)] tracking-[-0.01em] mb-4 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[color:var(--gm-ink)] tracking-[-0.01em] mb-3 sm:mb-4">
           Settings
         </h1>
 
         {/* Profile Section */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Profile</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>Profile</h2>
           <div className={CARD}>
             <div className="p-3 sm:p-4 flex items-center gap-3 sm:gap-4">
               <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-lg sm:text-xl font-display font-black bg-[#D4F36B] text-[#2B3A06]">
@@ -285,7 +285,7 @@ export default function SettingsPage() {
 
         {/* All-Time Stats */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>All-Time Stats</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>All-Time Stats</h2>
           <div className={`${CARD} p-3 sm:p-4`}>
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               {isGameMode && (
@@ -370,7 +370,7 @@ export default function SettingsPage() {
 
         {/* App Experience */}
         <motion.section {...reveal} className="mb-5">
-          <h2 className={`${SECTION_LABEL} mb-4`}>App Experience</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>App Experience</h2>
           <div className={CARD}>
             <div className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -423,19 +423,19 @@ export default function SettingsPage() {
 
         {/* Appearance */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Appearance</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>Appearance</h2>
           <LightModeToggle />
         </motion.section>
 
         {/* Notifications */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Notifications</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>Notifications</h2>
           <NotificationSettings user={user} isGameMode={isGameMode} />
         </motion.section>
 
         {/* Help & Support */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Help & Support</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>Help & Support</h2>
           <div className={CARD}>
             <SettingsLink icon={<HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />} label="Help Center" href="/help" />
             <Separator className="bg-[color:var(--gm-track)]" />
@@ -445,7 +445,7 @@ export default function SettingsPage() {
 
         {/* Legal */}
         <motion.section {...reveal} className="mb-4 sm:mb-5">
-          <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Legal</h2>
+          <h2 className={`${SECTION_LABEL} mb-2`}>Legal</h2>
           <div className={CARD}>
             <SettingsLink icon={<FileText className="w-4 h-4 sm:w-5 sm:h-5" />} label="Terms & Rights" href="/terms" />
             <Separator className="bg-[color:var(--gm-track)]" />
@@ -936,7 +936,7 @@ function ProgressSection({ isGameMode }) {
 
   return (
     <motion.section {...reveal} className="mb-4 sm:mb-5" data-testid="progress-section">
-      <h2 className={`${SECTION_LABEL} mb-3 sm:mb-4`}>Progress</h2>
+      <h2 className={`${SECTION_LABEL} mb-2`}>Progress</h2>
       <div className="rounded-2xl bg-[color:var(--gm-card)] shadow-[var(--gm-shadow-lime)] p-4">
         <div className="mb-4">
           <div className="flex justify-between text-sm mb-2">
