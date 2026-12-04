@@ -6,6 +6,7 @@ import { BarChart, Bar, PieChart, Pie, LineChart, Line, AreaChart, Area, XAxis, 
 import { BarChart3, PieChart as PieChartIcon, TrendingUp, AreaChartIcon, Columns3, Gem, Zap, CheckSquare, Loader2 } from '../components/icons';
 import { supabase } from '../lib/supabaseClient';
 import { themedChartColors } from '../lib/chartColors';
+import { SPRING, EASE, fadeUp, staggerParent } from '../lib/motion';
 
 const CHART_TYPES = [
   { id: 'bar', icon: BarChart3, label: 'Bar' },
@@ -36,6 +37,22 @@ const fmtDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'nume
 // Base per-completion rewards by difficulty (mirrors complete_habit).
 const REWARD = { easy: { xp: 10, gems: 5 }, medium: { xp: 25, gems: 10 }, hard: { xp: 50, gems: 20 } };
 
+// Chart height tracks the viewport so the whole page fits one screen on a phone
+// (no scrolling in the installed app) while staying generous on desktop.
+function useChartHeight() {
+  const calc = () => {
+    if (typeof window === 'undefined') return 240;
+    return Math.max(190, Math.min(300, Math.round(window.innerHeight * 0.34)));
+  };
+  const [h, setH] = useState(calc);
+  useEffect(() => {
+    const onResize = () => setH(calc());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return h;
+}
+
 export default function ProgressPage() {
   const { user } = useAuth();
   const { isGameMode } = useMode();
@@ -43,6 +60,7 @@ export default function ProgressPage() {
   const [range, setRange] = useState('weekly');
   const [chartType, setChartType] = useState('bar');
   const [data, setData] = useState(null);
+  const chartHeight = useChartHeight();
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
@@ -181,10 +199,10 @@ export default function ProgressPage() {
   return (
     <div className="min-h-screen p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" data-testid="progress-page">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[color:var(--gm-ink)] tracking-[-0.01em] mb-5">Progress</h1>
+        <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[color:var(--gm-ink)] tracking-[-0.01em] mb-3 sm:mb-5">Progress</h1>
 
         {/* Time Range Toggle — active pill is solid cyan (Home hero accent) */}
-        <div className="inline-flex items-center gap-2 mb-6" data-testid="range-toggle">
+        <div className="inline-flex items-center gap-2 mb-4 sm:mb-6" data-testid="range-toggle">
           {['daily', 'weekly', 'monthly'].map(r => (
             <button key={r} onClick={() => setRange(r)}
               className={`relative px-4 py-2 rounded-full font-label text-[15px] capitalize transition-colors duration-500 ${
@@ -201,16 +219,16 @@ export default function ProgressPage() {
         ) : (
           <>
             {/* Stat Cards — solid metric-identity surfaces (cyan / purple / lime) */}
-            <p className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[color:var(--gm-muted)] mb-3" data-testid="period-label">{data?.periodLabel}</p>
+            <p className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[color:var(--gm-muted)] mb-2 sm:mb-3" data-testid="period-label">{data?.periodLabel}</p>
             <motion.div key={range} variants={staggerParent(0.08, 0)} initial="hidden" animate="show"
-              className={`grid ${showXp ? 'grid-cols-3' : 'grid-cols-2'} gap-3 sm:gap-4 mb-6`} data-testid="stat-cards">
+              className={`grid ${showXp ? 'grid-cols-3' : 'grid-cols-2'} gap-3 sm:gap-4 mb-4 sm:mb-6`} data-testid="stat-cards">
               <motion.div variants={fadeUp}><StatCard icon={<Gem className="w-5 h-5" />} value={gemsEarned} label="Gems Earned" tone={METRIC.gems} /></motion.div>
               {showXp && <motion.div variants={fadeUp}><StatCard icon={<Zap className="w-5 h-5" />} value={xpEarned} label="XP Earned" tone={METRIC.xp} /></motion.div>}
               <motion.div variants={fadeUp}><StatCard icon={<CheckSquare className="w-5 h-5" />} value={tasksDone} label="Tasks Done" tone={METRIC.tasks} /></motion.div>
             </motion.div>
 
             {/* Chart Type Toolbar — active pill is solid lime (success accent) */}
-            <div className="flex items-center gap-1 mb-4" data-testid="chart-toolbar">
+            <div className="flex items-center gap-1 mb-3 sm:mb-4" data-testid="chart-toolbar">
               {CHART_TYPES.map(({ id, icon: Icon, label }) => (
                 <button key={id} onClick={() => setChartType(id)} title={label}
                   className={`relative p-2.5 rounded-full transition-colors duration-500 ${
@@ -223,12 +241,12 @@ export default function ProgressPage() {
             </div>
 
             {/* Chart */}
-            <div className="rounded-2xl bg-[color:var(--gm-card)] p-4 sm:p-6" data-testid="progress-chart">
+            <div className="rounded-2xl bg-[color:var(--gm-card)] p-3 sm:p-5" data-testid="progress-chart">
               <AnimatePresence mode="wait">
                 <motion.div key={chartType}
                   initial={{ opacity: 0, scale: 0.94, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, y: -8 }} transition={{ duration: 0.5, ease: EASE }}>
-                  <ChartRenderer type={chartType} data={chartData} showXp={showXp} />
+                  <ChartRenderer type={chartType} data={chartData} showXp={showXp} height={chartHeight} />
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -246,10 +264,10 @@ export default function ProgressPage() {
 
 function StatCard({ icon, value, label, tone }) {
   return (
-    <div className="rounded-2xl p-4 sm:p-5 text-center" style={{ backgroundColor: tone.surface }} data-testid={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}>
-      <div className="flex justify-center mb-2" style={{ color: tone.ink }}>{icon}</div>
-      <p className="text-3xl sm:text-4xl font-display font-black leading-none tracking-[-0.02em] tabular-nums" style={{ color: tone.ink }}>{value}</p>
-      <p className="mt-2 font-label text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.08em]" style={{ color: tone.ink, opacity: 0.72 }}>{label}</p>
+    <div className="rounded-2xl p-3 sm:p-5 text-center" style={{ backgroundColor: tone.surface }} data-testid={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}>
+      <div className="flex justify-center mb-1.5 sm:mb-2" style={{ color: tone.ink }}>{icon}</div>
+      <p className="text-2xl sm:text-4xl font-display font-black leading-none tracking-[-0.02em] tabular-nums" style={{ color: tone.ink }}>{value}</p>
+      <p className="mt-1.5 sm:mt-2 font-label text-[11px] sm:text-[13px] font-bold uppercase tracking-[0.08em]" style={{ color: tone.ink, opacity: 0.72 }}>{label}</p>
     </div>
   );
 }
@@ -285,17 +303,16 @@ function tooltipProps(c) {
   };
 }
 
-function EmptyChart() {
+function EmptyChart({ height = 260 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center" style={{ height: 260 }} data-testid="chart-empty">
+    <div className="flex flex-col items-center justify-center text-center" style={{ height }} data-testid="chart-empty">
       <p className="text-sm text-[color:var(--gm-muted)]">No activity in this period yet</p>
       <p className="text-xs text-[color:var(--gm-muted)] opacity-70 mt-1">Complete habits to see your progress here.</p>
     </div>
   );
 }
 
-function ChartRenderer({ type, data, showXp = true }) {
-  const height = 260;
+function ChartRenderer({ type, data, showXp = true, height = 260 }) {
   const c = themedChartColors();
   const xProps = xAxisProps(c);
   const yProps = yAxisProps(c);
@@ -305,7 +322,7 @@ function ChartRenderer({ type, data, showXp = true }) {
   const XP = METRIC.xp.surface, GEMS = METRIC.gems.surface, TASKS = METRIC.tasks.surface;
 
   const hasData = Array.isArray(data) && data.some(d => (showXp ? (d.xp || 0) : 0) + (d.gems || 0) + (d.tasks || 0) > 0);
-  if (!hasData) return <EmptyChart />;
+  if (!hasData) return <EmptyChart height={height} />;
 
   if (type === 'pie') {
     const pieData = [
