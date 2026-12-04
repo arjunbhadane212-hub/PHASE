@@ -182,7 +182,7 @@ export default function LeagueView({ data, user, onOpenProfile }) {
         type="button"
         disabled={!clickable}
         onClick={() => clickable && onOpenProfile?.(r.username)}
-        className={`relative w-full flex items-center gap-3 pl-3.5 pr-3.5 py-3 rounded-[20px] text-left overflow-hidden bg-[color:var(--gm-card)] ${r.is_me ? 'ring-2 ring-[color:var(--gm-ink)]' : ''}`}
+        className={`relative w-full flex items-center gap-3 pl-3.5 pr-3.5 py-2.5 rounded-[18px] text-left overflow-hidden bg-[color:var(--gm-card)] ${r.is_me ? 'ring-2 ring-[color:var(--gm-ink)]' : ''}`}
         style={{
           boxShadow: r.is_me ? 'var(--gm-shadow-cyan)' : 'var(--gm-shadow-card)',
           background: 'var(--gm-card)',
@@ -249,7 +249,7 @@ export default function LeagueView({ data, user, onOpenProfile }) {
             if (isMe) {
               return (
                 <motion.div key={t.n} variants={{ hidden: { opacity: 0, scale: 0.9 }, show: { opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 200, damping: 18 } } }}
-                  className="rounded-[22px] p-3.5 flex items-center gap-3.5" style={{ background: t.a, color: t.ink }} data-testid="league-row-current">
+                  className="rounded-[20px] p-3 flex items-center gap-3" style={{ background: t.a, color: t.ink }} data-testid="league-row-current">
                   <span className="w-[68px] h-[68px] rounded-full flex items-center justify-center flex-none" style={{ background: 'rgba(255,255,255,0.6)' }}>
                     <TierEmblem tier={t.n} size={54} />
                   </span>
@@ -264,7 +264,7 @@ export default function LeagueView({ data, user, onOpenProfile }) {
               );
             }
             return (
-              <motion.div key={t.n} variants={fadeUp} className={`rounded-[18px] px-3 py-2 flex items-center gap-3 ${isNext ? 'bg-[color:var(--gm-badge)]' : ''}`} data-testid={`league-row-${t.n}`}>
+              <motion.div key={t.n} variants={fadeUp} className={`rounded-[16px] px-3 py-[7px] flex items-center gap-3 ${isNext ? 'bg-[color:var(--gm-badge)]' : ''}`} data-testid={`league-row-${t.n}`}>
                 <TierEmblem tier={t.n} size={38} locked={locked && !isNext} />
                 <div className="min-w-0 flex-1">
                   <p className={`text-[16px] font-bold leading-tight ${locked && !isNext ? 'text-[color:var(--gm-muted)]' : 'text-[color:var(--gm-ink)]'}`}>{t.key}</p>
