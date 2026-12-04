@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Users, ChevronRight, ChevronUp, ChevronDown, ArrowUp, ArrowDown, Check, Lock } from '../icons';
+import { Clock, Users, ChevronRight, ChevronUp, ChevronDown, ArrowUp, ArrowDown } from '../icons';
 import TierEmblem from '../TierEmblem';
 import Avatar from '../Avatar';
-import { EASE, fadeUp, staggerParent, reveal } from '../../lib/motion';
+import { EASE, reveal } from '../../lib/motion';
 import { tierInfo, LEADERBOARD_TIERS } from '../../data/leaderboardTiers';
 
 // Promotion XP floor — mirrors game_config.lb_period_xp_floor. You can hold a
@@ -234,49 +234,44 @@ export default function LeagueView({ data, user, onOpenProfile }) {
         </span>
       </div>
 
-      {/* ALL LEAGUES — the whole ladder, top tier first, you highlighted */}
-      <div className="rounded-[28px] bg-[color:var(--gm-card)] p-2" data-testid="league-table">
-        <div className="flex items-center justify-between px-3 pt-2 pb-2.5">
-          <h2 className="font-display text-[20px] text-[color:var(--gm-ink)]">All leagues</h2>
-          <span className="text-[13px] font-semibold text-[color:var(--gm-muted)]">You're tier {tier.n} of 10</span>
-        </div>
-        <motion.div className="flex flex-col gap-1" variants={staggerParent(0.045, 0.1)} initial="hidden" animate="show">
-          {[...LEADERBOARD_TIERS].reverse().map((t) => {
+      {/* YOUR TIER + a compact full-ladder strip, so the whole thing is one
+          glance instead of ten stacked rows. */}
+      <div className="rounded-[28px] bg-[color:var(--gm-card)] p-3" data-testid="league-table">
+        <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+          className="rounded-[22px] p-3 flex items-center gap-3" style={{ background: tier.a, color: tier.ink }} data-testid="league-row-current">
+          <span className="w-[60px] h-[60px] rounded-full flex items-center justify-center flex-none" style={{ background: 'rgba(255,255,255,0.6)' }}>
+            <TierEmblem tier={tier.n} size={48} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-semibold" style={{ color: `${tier.ink}B3` }}>You're here · Tier {tier.n} of 10</p>
+            <p className="font-display text-[24px] leading-tight">{tier.key}</p>
+            {myRank && (
+              <p className="text-[13px] font-semibold mt-0.5">#{myRank} of {memberCount} · {myXp.toLocaleString()} XP this week</p>
+            )}
+          </div>
+          {nextTier && (
+            <div className="flex-none flex flex-col items-center gap-0.5 pl-1" data-testid="league-next">
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold" style={{ color: `${tier.ink}B3` }}><ChevronUp className="w-3 h-3" /> Next</span>
+              <TierEmblem tier={nextTier.n} size={30} locked />
+              <span className="text-[11px] font-bold leading-none" style={{ color: tier.ink }}>{nextTier.key}</span>
+            </div>
+          )}
+        </motion.div>
+
+        {/* The full ladder as one compact reference strip (scrolls sideways). */}
+        <div className="flex gap-1 overflow-x-auto no-scrollbar mt-2 px-0.5 pb-0.5" data-testid="league-ladder-strip">
+          {LEADERBOARD_TIERS.map((t) => {
             const isMe = t.n === tier.n;
-            const passed = t.n < tier.n;
-            const isNext = t.n === tier.n + 1;
             const locked = t.n > tier.n;
-            if (isMe) {
-              return (
-                <motion.div key={t.n} variants={{ hidden: { opacity: 0, scale: 0.9 }, show: { opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 200, damping: 18 } } }}
-                  className="rounded-[20px] p-3 flex items-center gap-3" style={{ background: t.a, color: t.ink }} data-testid="league-row-current">
-                  <span className="w-[68px] h-[68px] rounded-full flex items-center justify-center flex-none" style={{ background: 'rgba(255,255,255,0.6)' }}>
-                    <TierEmblem tier={t.n} size={54} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold" style={{ color: `${t.ink}B3` }}>You're here · Tier {t.n}</p>
-                    <p className="font-display text-[26px] leading-tight">{t.key}</p>
-                    {myRank && (
-                      <p className="text-[14px] font-semibold mt-0.5">#{myRank} of {memberCount} · {myXp.toLocaleString()} XP this week</p>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            }
             return (
-              <motion.div key={t.n} variants={fadeUp} className={`rounded-[16px] px-3 py-[7px] flex items-center gap-3 ${isNext ? 'bg-[color:var(--gm-badge)]' : ''}`} data-testid={`league-row-${t.n}`}>
-                <TierEmblem tier={t.n} size={38} locked={locked && !isNext} />
-                <div className="min-w-0 flex-1">
-                  <p className={`text-[16px] font-bold leading-tight ${locked && !isNext ? 'text-[color:var(--gm-muted)]' : 'text-[color:var(--gm-ink)]'}`}>{t.key}</p>
-                  <p className="text-[12px] text-[color:var(--gm-muted)]">Tier {t.n}</p>
-                </div>
-                {passed && <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--gm-muted)]"><Check className="w-4 h-4" /> Passed</span>}
-                {isNext && <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-bold" style={{ background: LIME, color: LIME_INK }}><ChevronUp className="w-4 h-4" /> Next up</span>}
-                {locked && !isNext && <Lock className="w-4 h-4 text-[color:var(--gm-muted)]" />}
-              </motion.div>
+              <div key={t.n} className="flex-none flex flex-col items-center gap-1 rounded-[14px] px-2 py-1.5"
+                style={isMe ? { background: t.a } : undefined} data-testid={`league-tier-${t.n}`}>
+                <TierEmblem tier={t.n} size={isMe ? 34 : 28} locked={locked} />
+                <span className="text-[10px] font-bold leading-none whitespace-nowrap" style={{ color: isMe ? t.ink : 'var(--gm-muted)' }}>{t.key}</span>
+              </div>
             );
           })}
-        </motion.div>
+        </div>
       </div>
 
       {/* What to do right now */}
@@ -305,8 +300,7 @@ export default function LeagueView({ data, user, onOpenProfile }) {
         </div>
       </motion.div>
 
-      {/* Standings */}
-      <div className="mt-6">
+            <div className="mt-4">
         <div className="flex items-center justify-between px-1 mb-2">
           <h2 className="font-display text-[22px] text-[color:var(--gm-ink)]">This week's standings</h2>
           <span className="text-[13px] font-semibold text-[color:var(--gm-muted)]">{memberCount} {memberCount === 1 ? 'player' : 'players'}</span>
