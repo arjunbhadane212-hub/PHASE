@@ -1125,6 +1125,11 @@
     tslib "2.6.2"
     yargs "17.7.2"
 
+"@capacitor/browser@^8.0.0":
+  version "8.0.5"
+  resolved "https://registry.yarnpkg.com/@capacitor/browser/-/browser-8.0.5.tgz#c3b2e2ec38ac37c929a1f476b2ffa7cdfd981266"
+  integrity sha512-qqcEjUqs9kG1naF+tsD8rERuZ3wuIfXzvoIJEERHI4RNWwNSUqAHHduaKhkyb+t01VyVPa0ydx0mZ/eOskk2Ug==
+
 "@capacitor/cli@^8.6.2":
   version "8.6.2"
   resolved "https://registry.yarnpkg.com/@capacitor/cli/-/cli-8.6.2.tgz#09dddc51df0aa09f2cf512a4abebd8b243467730"

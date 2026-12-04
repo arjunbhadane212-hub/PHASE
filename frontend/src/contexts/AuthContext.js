@@ -176,6 +176,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     captureReferral();
     checkAuth();
+    // Native only: catch the Google OAuth deep link and complete the session.
+    if (isCapacitorNative()) {
+      import('../lib/nativeAuth').then((m) => m.initNativeAuthDeepLink()).catch(() => {});
+    }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       loadUser(session?.user ?? null);
@@ -234,6 +238,15 @@ export function AuthProvider({ children }) {
       if (e?.message?.startsWith('Google sign-in')) throw e;
       /* network hiccup on the pre-check: let the real redirect try */
     }
+
+    // Native shell (Capacitor): Google blocks OAuth inside a WebView, so the
+    // in-app flow opens a system Custom Tab and returns via a deep link. See
+    // lib/nativeAuth.js (listener registered on mount below).
+    if (isCapacitorNative()) {
+      const { signInWithGoogleNative } = await import('../lib/nativeAuth');
+      return signInWithGoogleNative();
+    }
+
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
