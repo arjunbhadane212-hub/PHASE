@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { registerServiceWorker, syncPushSubscription, disablePush } from '../lib/push';
+import { isCapacitorNative } from '../utils/platform';
 
 // The device's local calendar day (YYYY-MM-DD).
 function localDateStr(d = new Date()) {
