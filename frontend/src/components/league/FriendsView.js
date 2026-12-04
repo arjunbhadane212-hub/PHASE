@@ -28,8 +28,8 @@ const LIME_INK = '#2B3A06';
 
 // Canonical share URL. On the web this is just the current origin; in the
 // native shell window.location.origin isn't a public URL, so fall back to the
-// production domain (appId app.phasehabits.phase).
-const WEB_APP_URL = 'https://phasehabits.app';
+// production domain (the app's Vercel deployment).
+const WEB_APP_URL = 'https://phaseofficial.vercel.app';
 function appOrigin() {
   if (typeof window !== 'undefined') {
     const o = window.location.origin;
