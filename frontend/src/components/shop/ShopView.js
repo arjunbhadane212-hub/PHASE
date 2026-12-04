@@ -232,7 +232,7 @@ export default function ShopView({
         </div>
       ) : (
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-        <motion.div key={active} className="space-y-9" custom={dir}
+        <motion.div key={active} className="space-y-6" custom={dir}
           variants={dir === 0 ? homeVariants : swapVariants} initial="initial" animate="animate" exit="exit">
 
           {active === 'today' ? (

@@ -51,7 +51,7 @@ export default function LevelPage() {
   const unlockedCount = currentLevel;
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-8 animate-slide-up" data-testid="level-page">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-4 pb-24 md:pb-8 animate-slide-up" data-testid="level-page">
       <style>{`
         @keyframes lv-sweep { 0%{ transform:translateX(-120%) } 100%{ transform:translateX(320%) } }
         @keyframes lv-rise { from{ opacity:0; transform:translateY(10px) } to{ opacity:1; transform:translateY(0) } }
@@ -118,7 +118,7 @@ export default function LevelPage() {
       </div>
 
       {/* ── STAT STRIP ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-3 mb-7">
+      <div className="grid grid-cols-3 gap-3 mb-4">
         {[
           { label: 'Total XP', value: totalXP.toLocaleString(), bg: '#FFD25E', ink: '#4A3500' },
           { label: 'Ranks Unlocked', value: `${unlockedCount}/${MAX_LEVEL}`, bg: '#9DD3F7', ink: '#0B2E45' },

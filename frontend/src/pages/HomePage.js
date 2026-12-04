@@ -322,7 +322,7 @@ export default function HomePage() {
 
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="mb-6 sm:mb-8">
+        <div className="mb-6 sm:mb-5">
           <div className="flex items-center justify-between gap-3">
             {/* UI v3: greeting row like the references (avatar + hello + date) */}
             <div className="flex items-center gap-3 min-w-0">
@@ -466,7 +466,7 @@ export default function HomePage() {
         </div>
 
         {/* Daily quests — real, server-computed, claimable */}
-        <div className="mb-6 sm:mb-8">
+        <div className="mb-6 sm:mb-5">
           <DailyQuests refreshKey={questKey} />
         </div>
 
@@ -485,7 +485,7 @@ export default function HomePage() {
             <AddHabitDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} onSuccess={fetchHabits} isGameMode={isGameMode} />
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-5">
             <HabitSection
               title="Morning"
               icon={<Sunrise className="w-5 h-5" />}
@@ -1234,7 +1234,7 @@ function LevelUpCelebration({ data, onDismiss }) {
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.85, type: 'spring', stiffness: 300, damping: 18 }}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full mt-7"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-full mt-5"
             style={{ backgroundColor: INK }}
             data-testid="level-reward"
           >
@@ -1246,7 +1246,7 @@ function LevelUpCelebration({ data, onDismiss }) {
         <motion.p
           initial={{ opacity: 0 }} animate={{ opacity: 1 }}
           transition={{ delay: 1.4 }}
-          className="font-label text-[13px] uppercase tracking-[0.15em] mt-8"
+          className="font-label text-[13px] uppercase tracking-[0.15em] mt-6"
           style={{ color: SOFT, opacity: 0.7 }}
           data-testid="level-up-dismiss"
         >

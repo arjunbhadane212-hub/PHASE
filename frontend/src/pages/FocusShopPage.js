@@ -205,7 +205,7 @@ export default function FocusShopPage() {
         <motion.div key={view} custom={dir}
           initial={{ opacity: 0, x: dir * 30 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.35, ease: EASE } }}
           exit={{ opacity: 0, x: dir * -30, transition: { duration: 0.2 } }}
-          className="space-y-6">
+          className="space-y-4">
 
           {view === 'home' ? (
             <>
