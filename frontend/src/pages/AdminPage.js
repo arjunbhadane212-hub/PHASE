@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Users, BarChart3, Gem, Zap, Flame, Search, Edit2, Ban, ShieldCheck,
   Lock, ArrowLeft, Trophy, Flag, MessageSquare, LogOut, Crown, Check, X,
-  Clock, TrendingUp, Eye,
+  Clock, TrendingUp, Eye, Trash2, AlertTriangle,
 } from '../components/icons';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -268,6 +268,7 @@ function UsersTab({ secret }) {
   const [loading, setLoading] = useState(true);
   const [editUser, setEditUser] = useState(null);
   const [detailId, setDetailId] = useState(null);
+  const [deleteUser, setDeleteUser] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   const fetchUsers = useCallback(async (q = '') => {
@@ -336,6 +337,7 @@ function UsersTab({ secret }) {
               onDetail={() => setDetailId(u.id)}
               onQuickGrant={(amount) => handleQuickGrant(u, amount)}
               onToggleBan={() => handleToggleBan(u)}
+              onDelete={() => setDeleteUser(u)}
             />
           ))}
         </div>
@@ -356,7 +358,67 @@ function UsersTab({ secret }) {
           onClose={() => setDetailId(null)}
         />
       )}
+      {deleteUser && (
+        <DeleteUserModal
+          user={deleteUser}
+          secret={secret}
+          onClose={() => setDeleteUser(null)}
+          onDeleted={(id) => { setDeleteUser(null); setUsers((prev) => prev.filter((u) => u.id !== id)); }}
+        />
+      )}
     </div>
+  );
+}
+
+// Permanent, irreversible full wipe. Requires typing the username to confirm.
+function DeleteUserModal({ user, secret, onClose, onDeleted }) {
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const target = user.username || user.email || '';
+  const match = confirm.trim().toLowerCase() === String(target).toLowerCase();
+
+  const handleDelete = async () => {
+    if (!match) return;
+    setBusy(true);
+    try {
+      await callAdmin('admin_delete_user', secret, { p_user_id: user.id });
+      toast.success(`Removed ${user.email} from everything`);
+      onDeleted(user.id);
+    } catch (e) { toast.error(e.message || 'Delete failed'); setBusy(false); }
+  };
+
+  return (
+    <ModalShell onClose={onClose} testid="delete-user-modal">
+      <div className="w-11 h-11 rounded-2xl flex items-center justify-center mb-4 bg-[#B91C1C]/12 text-[#B91C1C]">
+        <AlertTriangle className="w-6 h-6" />
+      </div>
+      <h2 className="text-lg font-display mb-1">Remove {user.first_name} {user.last_name}?</h2>
+      <p className="text-sm text-[var(--gm-muted)] mb-4">
+        This permanently deletes <b className="text-[var(--gm-ink)]">{user.email}</b> and everything tied to the
+        account — habits, streaks, inventory, friends, league &amp; friends-race standings, reports and their login.
+        They disappear everywhere. <b className="text-[#B91C1C]">This cannot be undone.</b>
+      </p>
+      <label className="text-xs text-[var(--gm-muted)] mb-1 block">Type <b className="text-[var(--gm-ink)]">{target}</b> to confirm</label>
+      <input
+        autoFocus
+        value={confirm}
+        onChange={(e) => setConfirm(e.target.value)}
+        placeholder={target}
+        className={`${INPUT} mb-4`}
+        data-testid="delete-confirm-input"
+      />
+      <div className="flex gap-2">
+        <button
+          onClick={handleDelete}
+          disabled={!match || busy}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold flex-1 text-white bg-[#B91C1C] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+          data-testid="delete-confirm-btn"
+        >
+          <Trash2 className="w-4 h-4" /> {busy ? 'Removing…' : 'Remove permanently'}
+        </button>
+        <button onClick={onClose} className={BTN_GHOST}>Cancel</button>
+      </div>
+    </ModalShell>
   );
 }
 
@@ -369,7 +431,7 @@ function Pill({ children, tone = 'track' }) {
   return <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={styles}>{children}</span>;
 }
 
-function UserRow({ user, busy, onEdit, onDetail, onQuickGrant, onToggleBan }) {
+function UserRow({ user, busy, onEdit, onDetail, onQuickGrant, onToggleBan, onDelete }) {
   const [grantAmount, setGrantAmount] = useState('50');
   const banned = !!user.banned_at;
 
@@ -427,6 +489,15 @@ function UserRow({ user, busy, onEdit, onDetail, onQuickGrant, onToggleBan }) {
           data-testid={`ban-${user.email}`}
         >
           {banned ? <ShieldCheck className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
+        </button>
+        <button
+          onClick={onDelete}
+          disabled={busy}
+          className="p-2 rounded-lg text-[var(--gm-muted)] hover:text-[#B91C1C] hover:bg-[#B91C1C]/10 disabled:opacity-50"
+          title="Remove permanently"
+          data-testid={`delete-${user.email}`}
+        >
+          <Trash2 className="w-4 h-4" />
         </button>
       </div>
     </div>
