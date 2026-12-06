@@ -1,16 +1,27 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Users, BarChart3, Gem, Zap, Flame, Search, Edit2, Ban, ShieldCheck, ChevronDown, ChevronUp, Lock, ArrowLeft, Trophy } from '../components/icons';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Users, BarChart3, Gem, Zap, Flame, Search, Edit2, Ban, ShieldCheck,
+  Lock, ArrowLeft, Trophy, Flag, MessageSquare, LogOut, Crown, Check, X,
+  Clock, TrendingUp, Eye,
+} from '../components/icons';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 
-// Admin dashboard talks directly to Supabase via a handful of password-gated
-// RPCs (see supabase/migrations/20260814000000_admin_dashboard_supabase.sql)
-// instead of the retired Mongo/FastAPI backend. The password is sent as the
-// first argument on every call; Postgres checks it (with a 10-attempt
-// lockout) before touching any data.
+// ============================================================================
+// Admin dashboard (UI v3). Talks directly to Supabase via password-gated RPCs
+// (migrations 20260814000000_admin_dashboard_supabase.sql + the report /
+// onboarding-insight functions). The password is sent as the first arg on
+// every call; Postgres checks it (bcrypt + 10-attempt lockout) before touching
+// any data. This page is intentionally NOT a signed-in Supabase Auth session —
+// the password IS the gate.
+//
+// Styling follows UI v3 (docs/UI_DESIGN_SYSTEM.md): light-by-default via the
+// shared --gm-* theme tokens, flat palette blocks for accents (no glow, no
+// glass), Bricolage display + Figtree body. The old build hardcoded a dark
+// page with near-black (#141416) ink accents that vanished on their own
+// background — that's why it looked broken.
+// ============================================================================
 
 async function callAdmin(fn, secret, args = {}) {
   const { data, error } = await supabase.rpc(fn, { p_password: secret, ...args });
@@ -18,6 +29,42 @@ async function callAdmin(fn, secret, args = {}) {
   return data;
 }
 
+// Shared bits ----------------------------------------------------------------
+const CARD = 'rounded-[24px] bg-[var(--gm-card)] border border-[var(--gm-track)]';
+const INPUT =
+  'w-full rounded-xl bg-[var(--gm-bg)] border border-[var(--gm-track)] px-3 py-2 text-sm ' +
+  'text-[var(--gm-ink)] placeholder:text-[var(--gm-muted)] outline-none focus:border-[var(--gm-ink)] transition-colors';
+const BTN_PRIMARY =
+  'inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold ' +
+  'bg-[var(--gm-ink)] text-[var(--gm-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity';
+const BTN_GHOST =
+  'inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold ' +
+  'bg-[var(--gm-bg)] border border-[var(--gm-track)] text-[var(--gm-ink)] hover:border-[var(--gm-ink)] transition-colors';
+
+// UI v3 palette blocks (fixed brand colours, same in light + dark).
+const BLOCKS = {
+  lime:  { bg: '#D4F36B', ink: '#2B3A06' },
+  sun:   { bg: '#FFD25E', ink: '#4A3500' },
+  coral: { bg: '#FF9F82', ink: '#4D1A0B' },
+  sky:   { bg: '#9DD3F7', ink: '#0B2E45' },
+  pink:  { bg: '#F6B3CE', ink: '#4B1530' },
+};
+
+function Loader() {
+  return (
+    <div className="flex items-center justify-center py-16">
+      <div className="w-6 h-6 border-2 border-[var(--gm-ink)] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
+
+function initials(u) {
+  return `${(u.first_name || u.username || u.email || '?')[0] || ''}${(u.last_name || '')[0] || ''}`.toUpperCase();
+}
+
+// ============================================================================
+// Gate
+// ============================================================================
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
   const [secret, setSecret] = useState('');
@@ -45,54 +92,85 @@ export default function AdminPage() {
     }
   }, []);
 
-  if (!authed) return (
-    <div className="min-h-screen bg-[#06080F] flex items-center justify-center p-4">
-      <form onSubmit={handleAuth} className="w-full max-w-sm p-6 rounded-2xl bg-[#0C1220] border border-[#1A2438]" data-testid="admin-login">
-        <div className="flex items-center gap-2 mb-6">
-          <Lock className="w-5 h-5 text-[#141416]" />
-          <h1 className="text-lg font-bold text-white font-display">Admin Dashboard</h1>
-        </div>
-        <Input
-          type="password"
-          placeholder="Admin Password"
-          value={secret}
-          onChange={e => setSecret(e.target.value)}
-          className="mb-4 bg-[#101828] border-[#1A2438] text-white"
-          data-testid="admin-secret-input"
-        />
-        <Button type="submit" disabled={loading} className="w-full bg-[#141416] hover:bg-[#141416]/90 text-white" data-testid="admin-login-btn">
-          {loading ? 'Verifying...' : 'Access Dashboard'}
-        </Button>
-      </form>
-    </div>
-  );
+  if (!authed) {
+    return (
+      <div className="min-h-screen bg-[var(--gm-bg)] text-[var(--gm-ink)] flex items-center justify-center p-4">
+        <form onSubmit={handleAuth} className={`w-full max-w-sm p-7 ${CARD}`} data-testid="admin-login">
+          <div
+            className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5"
+            style={{ background: BLOCKS.lime.bg, color: BLOCKS.lime.ink }}
+          >
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-display mb-1">Admin</h1>
+          <p className="text-sm text-[var(--gm-muted)] mb-6">Enter the admin password to continue.</p>
+          <input
+            type="password"
+            autoFocus
+            placeholder="Admin password"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            className={`${INPUT} mb-4`}
+            data-testid="admin-secret-input"
+          />
+          <button type="submit" disabled={loading || !secret} className={`${BTN_PRIMARY} w-full`} data-testid="admin-login-btn">
+            {loading ? 'Verifying…' : 'Unlock dashboard'}
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return <AdminDashboard secret={secret} />;
 }
 
+// ============================================================================
+// Shell
+// ============================================================================
 function AdminDashboard({ secret }) {
   const [tab, setTab] = useState('overview');
 
   const TABS = [
     { id: 'overview', icon: BarChart3, label: 'Overview' },
     { id: 'users', icon: Users, label: 'Users' },
+    { id: 'reports', icon: Flag, label: 'Reports' },
+    { id: 'insights', icon: TrendingUp, label: 'Insights' },
   ];
 
+  const logout = () => {
+    sessionStorage.removeItem('admin_secret');
+    window.location.reload();
+  };
+
   return (
-    <div className="min-h-screen bg-[#06080F] text-white" data-testid="admin-dashboard">
+    <div className="min-h-screen bg-[var(--gm-bg)] text-[var(--gm-ink)]" data-testid="admin-dashboard">
       {/* Header */}
-      <div className="border-b border-[#1A2438] px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link to="/dashboard" className="text-zinc-500 hover:text-zinc-300 text-sm flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" /> Back</Link>
-          <h1 className="text-base sm:text-lg font-bold font-display">Admin Dashboard</h1>
+      <div className="sticky top-0 z-30 bg-[var(--gm-bg)]/90 backdrop-blur border-b border-[var(--gm-track)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/dashboard" className="text-[var(--gm-muted)] hover:text-[var(--gm-ink)] text-sm flex items-center gap-1 shrink-0">
+              <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Back</span>
+            </Link>
+            <h1 className="text-lg sm:text-xl font-display truncate">Admin</h1>
+          </div>
+          <button onClick={logout} className="text-[var(--gm-muted)] hover:text-[#B91C1C] text-sm flex items-center gap-1.5 shrink-0">
+            <LogOut className="w-4 h-4" /> <span className="hidden sm:inline">Lock</span>
+          </button>
         </div>
-        <div className="flex gap-1">
+        {/* Tabs */}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-3 flex gap-1.5 overflow-x-auto no-scrollbar">
           {TABS.map(({ id, icon: Icon, label }) => (
-            <button key={id} onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                tab === id ? 'bg-[#141416]/15 text-[#141416]' : 'text-zinc-500 hover:text-zinc-300'
-              }`} data-testid={`admin-tab-${id}`}>
-              <Icon className="w-3.5 h-3.5" /> {label}
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
+                tab === id
+                  ? 'bg-[var(--gm-ink)] text-[var(--gm-bg)]'
+                  : 'text-[var(--gm-muted)] hover:text-[var(--gm-ink)] bg-[var(--gm-card)] border border-[var(--gm-track)]'
+              }`}
+              data-testid={`admin-tab-${id}`}
+            >
+              <Icon className="w-4 h-4" /> {label}
             </button>
           ))}
         </div>
@@ -101,11 +179,16 @@ function AdminDashboard({ secret }) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
         {tab === 'overview' && <OverviewTab secret={secret} />}
         {tab === 'users' && <UsersTab secret={secret} />}
+        {tab === 'reports' && <ReportsTab secret={secret} />}
+        {tab === 'insights' && <InsightsTab secret={secret} />}
       </div>
     </div>
   );
 }
 
+// ============================================================================
+// Overview
+// ============================================================================
 function OverviewTab({ secret }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -118,33 +201,73 @@ function OverviewTab({ secret }) {
   }, [secret]);
 
   if (loading) return <Loader />;
-  if (!stats) return <p className="text-zinc-500">Failed to load</p>;
+  if (!stats) return <p className="text-[var(--gm-muted)]">Failed to load.</p>;
+
+  const cards = [
+    { block: 'lime',  icon: Users,     value: stats.total_users,       label: 'Total users' },
+    { block: 'sun',   icon: Zap,       value: stats.active_today,      label: 'Active today' },
+    { block: 'sky',   icon: BarChart3, value: stats.total_habits,      label: 'Total habits' },
+    { block: 'coral', icon: Check,     value: stats.total_completions, label: 'Completions' },
+    { block: 'pink',  icon: Ban,       value: stats.banned_users,      label: 'Banned' },
+  ];
 
   return (
-    <div data-testid="admin-overview">
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
-        <StatCard icon={<Users className="w-5 h-5 text-[#141416]" />} value={stats.total_users} label="Total Users" />
-        <StatCard icon={<Zap className="w-5 h-5 text-amber-400" />} value={stats.active_today} label="Active Today" />
-        <StatCard icon={<BarChart3 className="w-5 h-5 text-emerald-400" />} value={stats.total_habits} label="Total Habits" />
-        <StatCard icon={<Ban className="w-5 h-5 text-red-400" />} value={stats.banned_users} label="Banned" />
+    <div data-testid="admin-overview" className="space-y-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {cards.map((c) => <StatBlock key={c.label} {...c} />)}
       </div>
 
-      {/* Leaderboards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Leaderboard title="Top XP" data={stats.top_xp} valueKey="total_xp_all_time" icon={<Zap className="w-3.5 h-3.5 text-amber-400" />} />
-        <Leaderboard title="Top Streaks" data={stats.top_streaks} valueKey="longest_streak_ever" icon={<Flame className="w-3.5 h-3.5 text-orange-400" />} />
-        <Leaderboard title="Top Gems" data={stats.top_gems} valueKey="gems" icon={<Gem className="w-3.5 h-3.5 text-purple-400" />} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Leaderboard title="Top XP"      icon={<Zap className="w-4 h-4" />}   data={stats.top_xp}      valueKey="total_xp_all_time" suffix="XP" />
+        <Leaderboard title="Top streaks" icon={<Flame className="w-4 h-4" />} data={stats.top_streaks} valueKey="longest_streak_ever" suffix="d" />
+        <Leaderboard title="Top gems"    icon={<Gem className="w-4 h-4" />}   data={stats.top_gems}    valueKey="gems" />
       </div>
     </div>
   );
 }
 
+function StatBlock({ block, icon: Icon, value, label }) {
+  const b = BLOCKS[block];
+  return (
+    <div className="rounded-[22px] p-4" style={{ background: b.bg, color: b.ink }}>
+      <Icon className="w-5 h-5 mb-6" />
+      <p className="text-3xl font-display leading-none">{(value ?? 0).toLocaleString?.() ?? value}</p>
+      <p className="text-xs font-semibold mt-1.5 opacity-80">{label}</p>
+    </div>
+  );
+}
+
+function Leaderboard({ title, data, valueKey, icon, suffix }) {
+  return (
+    <div className={`${CARD} p-4`}>
+      <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5">{icon} {title}</h3>
+      <div className="space-y-1">
+        {(!data || data.length === 0) && <p className="text-xs text-[var(--gm-muted)] py-3">No data.</p>}
+        {data?.map((u, i) => (
+          <div key={i} className="flex items-center justify-between text-sm py-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[var(--gm-muted)] w-5 text-xs font-bold">{i + 1}</span>
+              <span className="truncate">{u.username || u.email}</span>
+            </div>
+            <span className="font-bold tabular-nums shrink-0">
+              {(u[valueKey] ?? 0).toLocaleString()}{suffix ? ` ${suffix}` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// Users
+// ============================================================================
 function UsersTab({ secret }) {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [editUser, setEditUser] = useState(null);
+  const [detailId, setDetailId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   const fetchUsers = useCallback(async (q = '') => {
@@ -158,24 +281,19 @@ function UsersTab({ secret }) {
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    fetchUsers(search);
-  };
+  const handleSearch = (e) => { e.preventDefault(); fetchUsers(search); };
 
-  // One-click "give somebody gems" — no need to open the full edit modal.
   const handleQuickGrant = async (user, amount) => {
+    if (!amount) return;
     setBusyId(user.id);
     try {
       const result = await callAdmin('admin_grant_gems', secret, { p_user_id: user.id, p_amount: amount });
       toast.success(`${amount > 0 ? 'Granted' : 'Removed'} ${Math.abs(amount)} gems — ${user.username || user.email} now has ${result.gems}`);
-      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, gems: result.gems } : u));
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, gems: result.gems } : u)));
     } catch (err) { toast.error(err.message || 'Grant failed'); }
     finally { setBusyId(null); }
   };
 
-  // One-click ban / unban — "gone from the app" (blocks login via Supabase
-  // Auth, not just an in-app flag).
   const handleToggleBan = async (user) => {
     const banning = !user.banned_at;
     if (!window.confirm(banning
@@ -185,37 +303,37 @@ function UsersTab({ secret }) {
     try {
       await callAdmin('admin_ban_user', secret, { p_user_id: user.id, p_banned: banning });
       toast.success(banning ? `Banned ${user.email}` : `Unbanned ${user.email}`);
-      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, banned_at: banning ? new Date().toISOString() : null } : u));
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, banned_at: banning ? new Date().toISOString() : null } : u)));
     } catch (err) { toast.error(err.message || 'Ban failed'); }
     finally { setBusyId(null); }
   };
 
   return (
     <div data-testid="admin-users">
-      {/* Search */}
       <form onSubmit={handleSearch} className="flex gap-2 mb-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-          <Input
-            placeholder="Search by email, username, name..."
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--gm-muted)]" />
+          <input
+            placeholder="Search email, username, name…"
             value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-9 bg-[#0C1220] border-[#1A2438] text-white text-sm"
+            onChange={(e) => setSearch(e.target.value)}
+            className={`${INPUT} pl-9`}
             data-testid="admin-search"
           />
         </div>
-        <Button type="submit" className="bg-[#141416] hover:bg-[#141416]/90 text-white text-sm">Search</Button>
+        <button type="submit" className={BTN_PRIMARY}>Search</button>
       </form>
 
       {loading ? <Loader /> : (
         <div className="space-y-2">
-          {users.length === 0 && <p className="text-sm text-zinc-500 text-center py-8">No users found</p>}
-          {users.map(u => (
+          {users.length === 0 && <p className="text-sm text-[var(--gm-muted)] text-center py-10">No users found.</p>}
+          {users.map((u) => (
             <UserRow
               key={u.id}
               user={u}
               busy={busyId === u.id}
               onEdit={() => setEditUser(u)}
+              onDetail={() => setDetailId(u.id)}
               onQuickGrant={(amount) => handleQuickGrant(u, amount)}
               onToggleBan={() => handleToggleBan(u)}
             />
@@ -223,7 +341,6 @@ function UsersTab({ secret }) {
         </div>
       )}
 
-      {/* Edit modal */}
       {editUser && (
         <EditUserModal
           user={editUser}
@@ -232,64 +349,99 @@ function UsersTab({ secret }) {
           onSaved={() => { setEditUser(null); fetchUsers(search); }}
         />
       )}
+      {detailId && (
+        <UserDetailModal
+          userId={detailId}
+          secret={secret}
+          onClose={() => setDetailId(null)}
+        />
+      )}
     </div>
   );
 }
 
-function UserRow({ user, busy, onEdit, onQuickGrant, onToggleBan }) {
+function Pill({ children, tone = 'track' }) {
+  const styles = {
+    pro: { background: BLOCKS.sun.bg, color: BLOCKS.sun.ink },
+    banned: { background: '#B91C1C', color: '#fff' },
+    track: { background: 'var(--gm-bg)', color: 'var(--gm-muted)' },
+  }[tone];
+  return <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={styles}>{children}</span>;
+}
+
+function UserRow({ user, busy, onEdit, onDetail, onQuickGrant, onToggleBan }) {
   const [grantAmount, setGrantAmount] = useState('50');
   const banned = !!user.banned_at;
 
   return (
-    <div className={`p-3 rounded-xl bg-[#0C1220] border flex flex-wrap items-center gap-3 ${banned ? 'border-red-900/60' : 'border-[#1A2438]'}`} data-testid={`user-row-${user.email}`}>
-      <div className="w-9 h-9 rounded-full bg-[#101828] flex items-center justify-center text-xs font-bold text-[#141416] flex-shrink-0">
-        {user.first_name?.[0]}{user.last_name?.[0]}
+    <div className={`p-3 ${CARD} flex flex-wrap items-center gap-3 ${banned ? 'border-[#B91C1C]/50' : ''}`} data-testid={`user-row-${user.email}`}>
+      <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-display shrink-0" style={{ background: BLOCKS.sky.bg, color: BLOCKS.sky.ink }}>
+        {initials(user)}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-white truncate flex items-center gap-2">
+        <p className="text-sm font-bold truncate flex items-center gap-2">
           {user.first_name} {user.last_name}
-          {banned && <span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-red-500/15 text-red-400">BANNED</span>}
+          {banned && <Pill tone="banned">BANNED</Pill>}
+          {user.is_pro && <Pill tone="pro">PRO</Pill>}
         </p>
-        <p className="text-[12px] text-zinc-500 truncate">{user.email} &middot; @{user.username}</p>
+        <p className="text-xs text-[var(--gm-muted)] truncate">{user.email} · @{user.username}</p>
       </div>
-      <div className="hidden sm:flex items-center gap-3 text-xs text-zinc-400">
-        <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-[#141416]" /> Rank {user.rank}</span>
-        <span className="flex items-center gap-1"><Gem className="w-3 h-3 text-purple-400" /> {user.gems ?? 0}</span>
-        <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-orange-400" /> {user.current_streak ?? 0}d</span>
+      <div className="hidden md:flex items-center gap-3 text-xs text-[var(--gm-muted)]">
+        <span className="flex items-center gap-1"><Trophy className="w-3.5 h-3.5" /> R{user.rank}</span>
+        <span className="flex items-center gap-1"><Gem className="w-3.5 h-3.5" /> {(user.gems ?? 0).toLocaleString()}</span>
+        <span className="flex items-center gap-1"><Flame className="w-3.5 h-3.5" /> {user.current_streak ?? 0}d</span>
       </div>
 
       {/* Quick gem grant */}
-      <div className="flex items-center gap-1">
-        <Input
+      <div className="flex items-center gap-1.5">
+        <input
           type="number"
           value={grantAmount}
-          onChange={e => setGrantAmount(e.target.value)}
-          className="w-16 h-8 bg-[#101828] border-[#1A2438] text-white text-xs"
+          onChange={(e) => setGrantAmount(e.target.value)}
+          className="w-16 rounded-lg bg-[var(--gm-bg)] border border-[var(--gm-track)] px-2 py-1.5 text-xs text-[var(--gm-ink)] outline-none focus:border-[var(--gm-ink)]"
           data-testid={`grant-amount-${user.email}`}
         />
-        <Button
-          size="sm" disabled={busy}
+        <button
+          disabled={busy}
           onClick={() => onQuickGrant(Number(grantAmount) || 0)}
-          className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
+          style={{ background: BLOCKS.lime.bg, color: BLOCKS.lime.ink }}
           data-testid={`grant-gems-${user.email}`}
         >
-          <Gem className="w-3 h-3" /> Give
-        </Button>
+          <Gem className="w-3.5 h-3.5" /> Give
+        </button>
       </div>
 
-      <div className="flex gap-1.5">
-        <button onClick={onEdit} className="p-1.5 rounded-lg text-zinc-500 hover:text-[#141416] hover:bg-[#101828] transition-all" data-testid={`edit-${user.email}`}>
-          <Edit2 className="w-3.5 h-3.5" />
+      <div className="flex gap-1">
+        <button onClick={onDetail} className="p-2 rounded-lg text-[var(--gm-muted)] hover:text-[var(--gm-ink)] hover:bg-[var(--gm-bg)]" title="View detail" data-testid={`detail-${user.email}`}>
+          <Eye className="w-4 h-4" />
+        </button>
+        <button onClick={onEdit} className="p-2 rounded-lg text-[var(--gm-muted)] hover:text-[var(--gm-ink)] hover:bg-[var(--gm-bg)]" title="Edit" data-testid={`edit-${user.email}`}>
+          <Edit2 className="w-4 h-4" />
         </button>
         <button
           onClick={onToggleBan}
           disabled={busy}
-          className={`p-1.5 rounded-lg transition-all ${banned ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-zinc-500 hover:text-red-400 hover:bg-red-500/10'}`}
-          data-testid={`ban-${user.email}`}
+          className={`p-2 rounded-lg hover:bg-[var(--gm-bg)] disabled:opacity-50 ${banned ? 'text-emerald-600' : 'text-[var(--gm-muted)] hover:text-[#B91C1C]'}`}
           title={banned ? 'Unban user' : 'Ban user'}
+          data-testid={`ban-${user.email}`}
         >
-          {banned ? <ShieldCheck className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+          {banned ? <ShieldCheck className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
         </button>
+      </div>
+    </div>
+  );
+}
+
+function ModalShell({ children, onClose, testid, wide }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div
+        className={`${CARD} p-5 w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[85vh] overflow-y-auto`}
+        onClick={(e) => e.stopPropagation()}
+        data-testid={testid}
+      >
+        {children}
       </div>
     </div>
   );
@@ -312,9 +464,8 @@ function EditUserModal({ user, secret, onClose, onSaved }) {
     setSaving(true);
     try {
       const fields = { ...form };
-      ['gems', 'xp', 'current_xp', 'rank', 'current_streak', 'longest_streak_ever', 'total_habits_completed'].forEach(k => {
-        fields[k] = Number(fields[k]);
-      });
+      ['gems', 'xp', 'current_xp', 'rank', 'current_streak', 'longest_streak_ever', 'total_habits_completed']
+        .forEach((k) => { fields[k] = Number(fields[k]); });
       await callAdmin('admin_update_user', secret, { p_user_id: user.id, p_fields: fields });
       toast.success('User updated');
       onSaved();
@@ -322,85 +473,415 @@ function EditUserModal({ user, secret, onClose, onSaved }) {
     finally { setSaving(false); }
   };
 
+  const FIELDS = [
+    { key: 'gems', label: 'Gems' },
+    { key: 'xp', label: 'XP (level)' },
+    { key: 'current_xp', label: 'Current XP' },
+    { key: 'rank', label: 'Rank (1–15)' },
+    { key: 'current_streak', label: 'Streak' },
+    { key: 'longest_streak_ever', label: 'Best streak' },
+    { key: 'total_habits_completed', label: 'Habits done' },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-[#0C1220] border border-[#1A2438] rounded-2xl p-5 w-full max-w-lg max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()} data-testid="edit-user-modal">
-        <h2 className="text-base font-bold text-white mb-1">{user.first_name} {user.last_name}</h2>
-        <p className="text-xs text-zinc-500 mb-4">{user.email}</p>
+    <ModalShell onClose={onClose} testid="edit-user-modal">
+      <h2 className="text-lg font-display">{user.first_name} {user.last_name}</h2>
+      <p className="text-xs text-[var(--gm-muted)] mb-5">{user.email}</p>
 
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          {[
-            { key: 'gems', label: 'Gems', icon: '💎' },
-            { key: 'xp', label: 'XP (level)', icon: '⚡' },
-            { key: 'current_xp', label: 'Current XP', icon: '📈' },
-            { key: 'rank', label: 'Rank (1-10)', icon: '🏆' },
-            { key: 'current_streak', label: 'Streak', icon: '🔥' },
-            { key: 'longest_streak_ever', label: 'Best Streak', icon: '⭐' },
-            { key: 'total_habits_completed', label: 'Habits Completed', icon: '📊' },
-          ].map(({ key, label, icon }) => (
-            <div key={key}>
-              <label className="text-[12px] text-zinc-500 mb-1 block">{icon} {label}</label>
-              <Input
-                type="number"
-                value={form[key]}
-                onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
-                className="bg-[#101828] border-[#1A2438] text-white text-sm h-8"
-              />
-            </div>
-          ))}
-        </div>
-
-        {/* Pro toggle */}
-        <div className="mb-4 flex items-center justify-between">
-          <label className="text-xs text-zinc-400">Pro subscriber</label>
-          <button
-            onClick={() => setForm(prev => ({ ...prev, is_pro: !prev.is_pro }))}
-            className={`w-10 h-6 rounded-full transition-all relative ${form.is_pro ? 'bg-[#141416]' : 'bg-[#1A2438]'}`}
-          >
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${form.is_pro ? 'left-[18px]' : 'left-0.5'}`} />
-          </button>
-        </div>
-
-        <div className="flex gap-2">
-          <Button onClick={handleSave} disabled={saving} className="flex-1 bg-[#141416] hover:bg-[#141416]/90 text-white text-sm">
-            {saving ? 'Saving...' : 'Save Changes'}
-          </Button>
-          <Button onClick={onClose} variant="outline" className="border-[#1A2438] text-zinc-400 text-sm">Cancel</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StatCard({ icon, value, label }) {
-  return (
-    <div className="p-4 rounded-xl bg-[#0C1220] border border-[#1A2438] text-center">
-      <div className="flex justify-center mb-2">{icon}</div>
-      <p className="text-xl sm:text-2xl font-bold text-white">{value?.toLocaleString?.() ?? value}</p>
-      <p className="text-[12px] text-zinc-500 mt-1">{label}</p>
-    </div>
-  );
-}
-
-function Leaderboard({ title, data, valueKey, icon }) {
-  return (
-    <div className="rounded-xl bg-[#0C1220] border border-[#1A2438] p-4">
-      <h3 className="text-xs font-medium text-zinc-400 mb-3">{title}</h3>
-      <div className="space-y-2">
-        {data?.map((u, i) => (
-          <div key={i} className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-zinc-600 w-4">{i + 1}.</span>
-              <span className="text-white truncate max-w-[120px]">{u.username || u.email}</span>
-            </div>
-            <span className="flex items-center gap-1 text-zinc-400">{icon} {(u[valueKey] ?? 0).toLocaleString()}</span>
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        {FIELDS.map(({ key, label }) => (
+          <div key={key}>
+            <label className="text-xs text-[var(--gm-muted)] mb-1 block">{label}</label>
+            <input
+              type="number"
+              value={form[key]}
+              onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
+              className={INPUT}
+            />
           </div>
+        ))}
+      </div>
+
+      <div className="mb-5 flex items-center justify-between rounded-xl bg-[var(--gm-bg)] border border-[var(--gm-track)] px-3 py-2.5">
+        <label className="text-sm font-semibold">Pro subscriber</label>
+        <button
+          onClick={() => setForm((prev) => ({ ...prev, is_pro: !prev.is_pro }))}
+          className="w-11 h-6 rounded-full transition-colors relative"
+          style={{ background: form.is_pro ? BLOCKS.lime.bg : 'var(--gm-track)' }}
+        >
+          <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${form.is_pro ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+
+      <div className="flex gap-2">
+        <button onClick={handleSave} disabled={saving} className={`${BTN_PRIMARY} flex-1`}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
+        <button onClick={onClose} className={BTN_GHOST}>Cancel</button>
+      </div>
+    </ModalShell>
+  );
+}
+
+function UserDetailModal({ userId, secret, onClose }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    callAdmin('admin_get_user_detail', secret, { p_user_id: userId })
+      .then(setData)
+      .catch((e) => { toast.error(e.message || 'Failed to load'); onClose(); })
+      .finally(() => setLoading(false));
+  }, [userId, secret, onClose]);
+
+  const fmt = (d) => (d ? new Date(d).toLocaleString() : '—');
+
+  return (
+    <ModalShell onClose={onClose} testid="user-detail-modal" wide>
+      {loading || !data ? <Loader /> : (
+        <>
+          <div className="flex items-start justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-display">{data.profile.full_name}</h2>
+              <p className="text-xs text-[var(--gm-muted)]">{data.profile.email} · @{data.profile.username}</p>
+            </div>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-[var(--gm-muted)] hover:text-[var(--gm-ink)]"><X className="w-4 h-4" /></button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+            <MiniStat label="Gems" value={data.profile.gems} />
+            <MiniStat label="Rank" value={data.profile.rank} />
+            <MiniStat label="Streak" value={`${data.profile.current_streak}d`} />
+            <MiniStat label="Best" value={`${data.profile.longest_streak_ever}d`} />
+            <MiniStat label="Total XP" value={data.profile.total_xp_all_time} />
+            <MiniStat label="Shields" value={data.profile.streak_shields} />
+            <MiniStat label="Revives" value={data.profile.streak_revives} />
+            <MiniStat label="Mode" value={data.profile.app_mode} />
+          </div>
+
+          {/* Account / security */}
+          <div className={`${CARD} p-3 mb-4 text-sm`}>
+            <h3 className="font-bold mb-2 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Account</h3>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              <Row k="Provider" v={data.security?.provider || 'email'} />
+              <Row k="Email confirmed" v={data.security?.email_confirmed_at ? 'yes' : 'no'} />
+              <Row k="Last sign-in" v={fmt(data.security?.last_sign_in_at)} />
+              <Row k="Joined" v={fmt(data.profile.created_at)} />
+              <Row k="Pro" v={data.profile.is_pro ? 'yes' : 'no'} />
+              <Row k="Banned" v={data.security?.is_banned ? 'YES' : 'no'} danger={data.security?.is_banned} />
+            </dl>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FeedList title="Recent completions" icon={<Check className="w-4 h-4" />} items={data.habit_completions} empty="No completions."
+              render={(c) => (
+                <>
+                  <span className="truncate">{c.habit_name}</span>
+                  <span className="text-[var(--gm-muted)] shrink-0 text-xs">{c.difficulty} · {fmt(c.completed_at).split(',')[0]}</span>
+                </>
+              )}
+            />
+            <FeedList title="Recent XP events" icon={<Zap className="w-4 h-4" />} items={data.xp_events} empty="No XP events."
+              render={(x) => (
+                <>
+                  <span className="truncate">{x.source}</span>
+                  <span className="font-bold shrink-0">{x.amount > 0 ? '+' : ''}{x.amount}</span>
+                </>
+              )}
+            />
+          </div>
+        </>
+      )}
+    </ModalShell>
+  );
+}
+
+function MiniStat({ label, value }) {
+  return (
+    <div className="rounded-xl bg-[var(--gm-bg)] border border-[var(--gm-track)] px-3 py-2">
+      <p className="text-base font-display leading-none">{(value ?? 0).toLocaleString?.() ?? value ?? '—'}</p>
+      <p className="text-[11px] text-[var(--gm-muted)] mt-1">{label}</p>
+    </div>
+  );
+}
+
+function Row({ k, v, danger }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <dt className="text-[var(--gm-muted)]">{k}</dt>
+      <dd className={`font-semibold text-right ${danger ? 'text-[#B91C1C]' : ''}`}>{v}</dd>
+    </div>
+  );
+}
+
+function FeedList({ title, icon, items, render, empty }) {
+  return (
+    <div className={`${CARD} p-3`}>
+      <h3 className="font-bold mb-2 flex items-center gap-1.5 text-sm">{icon} {title}</h3>
+      <div className="space-y-1 max-h-48 overflow-y-auto">
+        {(!items || items.length === 0) && <p className="text-xs text-[var(--gm-muted)] py-2">{empty}</p>}
+        {items?.map((it, i) => (
+          <div key={it.id || i} className="flex items-center justify-between gap-2 text-sm py-0.5">{render(it)}</div>
         ))}
       </div>
     </div>
   );
 }
 
-function Loader() {
-  return <div className="flex items-center justify-center py-12"><div className="w-6 h-6 border-2 border-[#141416] border-t-transparent rounded-full animate-spin" /></div>;
+// ============================================================================
+// Reports (moderation queue)
+// ============================================================================
+function ReportsTab({ secret }) {
+  const [status, setStatus] = useState('open');
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+
+  const fetchReports = useCallback(async (s) => {
+    setLoading(true);
+    try {
+      const data = await callAdmin('admin_list_reports', secret, { p_status: s });
+      setReports(data || []);
+    } catch (e) { toast.error(e.message || 'Failed to load reports'); }
+    finally { setLoading(false); }
+  }, [secret]);
+
+  useEffect(() => { fetchReports(status); }, [fetchReports, status]);
+
+  const resolve = async (report, newStatus) => {
+    let note = report.admin_note || undefined;
+    if (newStatus !== 'open') {
+      const entered = window.prompt(`Note for this report (optional):`, report.admin_note || '');
+      if (entered === null) return; // cancelled
+      note = entered || undefined;
+    }
+    setBusyId(report.id);
+    try {
+      await callAdmin('admin_resolve_report', secret, { p_report_id: report.id, p_status: newStatus, p_note: note });
+      toast.success(`Report marked ${newStatus}`);
+      fetchReports(status);
+    } catch (e) { toast.error(e.message || 'Failed'); }
+    finally { setBusyId(null); }
+  };
+
+  const banReported = async (report) => {
+    if (!window.confirm(`Ban ${report.reported_email}? They'll be signed out and unable to log back in.`)) return;
+    setBusyId(report.id);
+    try {
+      await callAdmin('admin_ban_user', secret, { p_user_id: report.reported_user_id, p_banned: true });
+      toast.success(`Banned ${report.reported_email}`);
+      fetchReports(status);
+    } catch (e) { toast.error(e.message || 'Ban failed'); }
+    finally { setBusyId(null); }
+  };
+
+  const FILTERS = [
+    { id: 'open', label: 'Open' },
+    { id: 'actioned', label: 'Actioned' },
+    { id: 'dismissed', label: 'Dismissed' },
+    { id: 'all', label: 'All' },
+  ];
+
+  return (
+    <div data-testid="admin-reports">
+      <div className="flex gap-1.5 mb-4 flex-wrap">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setStatus(f.id)}
+            className={`px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors ${
+              status === f.id ? 'bg-[var(--gm-ink)] text-[var(--gm-bg)]' : 'bg-[var(--gm-card)] border border-[var(--gm-track)] text-[var(--gm-muted)] hover:text-[var(--gm-ink)]'
+            }`}
+          >{f.label}</button>
+        ))}
+      </div>
+
+      {loading ? <Loader /> : (
+        <div className="space-y-3">
+          {reports.length === 0 && <p className="text-sm text-[var(--gm-muted)] text-center py-10">No {status === 'all' ? '' : status} reports.</p>}
+          {reports.map((r) => (
+            <ReportCard key={r.id} report={r} busy={busyId === r.id} onResolve={resolve} onBan={banReported} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportCard({ report: r, busy, onResolve, onBan }) {
+  const tone = { open: BLOCKS.sun, actioned: BLOCKS.coral, dismissed: BLOCKS.sky }[r.status] || BLOCKS.sky;
+  const reportedBanned = !!r.reported_banned_at;
+  return (
+    <div className={`${CARD} p-4`}>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-bold flex items-center gap-1.5">
+              <Flag className="w-4 h-4" /> {r.reason || 'Report'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold capitalize" style={{ background: tone.bg, color: tone.ink }}>{r.status}</span>
+            {reportedBanned && <Pill tone="banned">reported user banned</Pill>}
+          </div>
+          <p className="text-xs text-[var(--gm-muted)] mt-1">{r.created_at ? new Date(r.created_at).toLocaleString() : ''}</p>
+        </div>
+      </div>
+
+      {r.details && <p className="text-sm bg-[var(--gm-bg)] border border-[var(--gm-track)] rounded-xl p-3 mb-3 whitespace-pre-wrap">{r.details}</p>}
+
+      <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+        <div>
+          <p className="text-[11px] text-[var(--gm-muted)] font-bold uppercase tracking-wide mb-0.5">Reported</p>
+          <p className="font-semibold truncate">{r.reported_first_name} {r.reported_last_name}</p>
+          <p className="text-xs text-[var(--gm-muted)] truncate">{r.reported_email} · @{r.reported_username}</p>
+        </div>
+        <div>
+          <p className="text-[11px] text-[var(--gm-muted)] font-bold uppercase tracking-wide mb-0.5">Reporter</p>
+          <p className="font-semibold truncate">{r.reporter_username ? `@${r.reporter_username}` : '—'}</p>
+          <p className="text-xs text-[var(--gm-muted)] truncate">{r.reporter_email || 'anonymous'}</p>
+        </div>
+      </div>
+
+      {r.admin_note && <p className="text-xs text-[var(--gm-muted)] mb-3 flex items-start gap-1.5"><MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0" /> {r.admin_note}</p>}
+
+      <div className="flex flex-wrap gap-2">
+        {r.status !== 'actioned' && (
+          <button disabled={busy} onClick={() => onResolve(r, 'actioned')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={{ background: BLOCKS.coral.bg, color: BLOCKS.coral.ink }}>
+            <Check className="w-4 h-4" /> Mark actioned
+          </button>
+        )}
+        {r.status !== 'dismissed' && (
+          <button disabled={busy} onClick={() => onResolve(r, 'dismissed')} className={BTN_GHOST}>
+            <X className="w-4 h-4" /> Dismiss
+          </button>
+        )}
+        {r.status !== 'open' && (
+          <button disabled={busy} onClick={() => onResolve(r, 'open')} className={BTN_GHOST}>Reopen</button>
+        )}
+        {!reportedBanned && (
+          <button disabled={busy} onClick={() => onBan(r)} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold text-white bg-[#B91C1C] hover:opacity-90 disabled:opacity-50 ml-auto">
+            <Ban className="w-4 h-4" /> Ban reported user
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// Onboarding insights
+// ============================================================================
+function InsightsTab({ secret }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    callAdmin('admin_onboarding_insights', secret)
+      .then(setData)
+      .catch((e) => toast.error(e.message || 'Failed to load insights'))
+      .finally(() => setLoading(false));
+  }, [secret]);
+
+  if (loading) return <Loader />;
+  if (!data) return <p className="text-[var(--gm-muted)]">Failed to load.</p>;
+
+  const completionRate = data.started ? Math.round((data.completed / data.started) * 100) : 0;
+
+  // Group single-choice answers by question.
+  const singleByQ = {};
+  (data.single || []).forEach((s) => { (singleByQ[s.question] ||= []).push(s); });
+  const multiByQ = {};
+  (data.multi || []).forEach((m) => { (multiByQ[m.question] ||= []).push(m); });
+
+  const QLABELS = {
+    goal: 'Primary goal', consistency: 'Current consistency', current_tool: 'Current tool',
+    paid_before: 'Paid for an app before', price: 'Willing to pay', app_mode: 'Preferred mode',
+    quit_reasons: 'Why they quit apps', pro_features: 'Most-wanted Pro features',
+  };
+
+  return (
+    <div data-testid="admin-insights" className="space-y-6">
+      {/* Funnel */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <StatBlock block="sky"  icon={Users} value={data.started} label="Survey started" />
+        <StatBlock block="lime" icon={Check} value={data.completed} label="Completed" />
+        <StatBlock block="sun"  icon={TrendingUp} value={`${completionRate}%`} label="Completion rate" />
+      </div>
+
+      {Object.keys(data.drop_off_by_step || {}).length > 0 && (
+        <div className={`${CARD} p-4`}>
+          <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5"><Clock className="w-4 h-4" /> Drop-off by step</h3>
+          <BarRows rows={Object.entries(data.drop_off_by_step).map(([k, v]) => ({ label: `Step ${k}`, n: v }))} />
+        </div>
+      )}
+
+      {/* Single-choice questions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {Object.entries(singleByQ).map(([q, rows]) => (
+          <div key={q} className={`${CARD} p-4`}>
+            <h3 className="text-sm font-bold mb-3">{QLABELS[q] || q}</h3>
+            <BarRows rows={rows.map((r) => ({ label: r.answer, n: r.n })).sort((a, b) => b.n - a.n)} />
+          </div>
+        ))}
+        {Object.entries(multiByQ).map(([q, rows]) => (
+          <div key={q} className={`${CARD} p-4`}>
+            <h3 className="text-sm font-bold mb-3">{QLABELS[q] || q}</h3>
+            <BarRows rows={rows.map((r) => ({ label: r.answer, n: r.n })).sort((a, b) => b.n - a.n)} block="pink" />
+          </div>
+        ))}
+      </div>
+
+      {/* Feature → willingness to pay */}
+      {data.feature_pay?.length > 0 && (
+        <div className={`${CARD} p-4`}>
+          <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5"><Crown className="w-4 h-4" /> Pro features vs. willingness to pay</h3>
+          <div className="space-y-2">
+            {data.feature_pay.map((f, i) => (
+              <div key={i} className="flex items-center justify-between text-sm gap-3">
+                <span className="truncate">{f.feature}</span>
+                <span className="text-xs text-[var(--gm-muted)] shrink-0">
+                  picked <b className="text-[var(--gm-ink)]">{f.picked}</b> · would pay <b className="text-[var(--gm-ink)]">{f.would_pay}</b> · ≥$4.99 <b className="text-[var(--gm-ink)]">{f.would_pay_4_99_plus}</b>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Wishes */}
+      {data.wishes?.length > 0 && (
+        <div className={`${CARD} p-4`}>
+          <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5"><MessageSquare className="w-4 h-4" /> What users wish the app did ({data.wishes.length})</h3>
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {data.wishes.map((w, i) => (
+              <div key={i} className="text-sm bg-[var(--gm-bg)] border border-[var(--gm-track)] rounded-xl p-3">
+                <p className="whitespace-pre-wrap">{w.wish}</p>
+                <p className="text-[11px] text-[var(--gm-muted)] mt-1">{w.email} · {w.completed_at ? new Date(w.completed_at).toLocaleDateString() : ''}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BarRows({ rows, block = 'lime' }) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  const b = BLOCKS[block];
+  return (
+    <div className="space-y-2">
+      {rows.length === 0 && <p className="text-xs text-[var(--gm-muted)]">No responses.</p>}
+      {rows.map((r, i) => (
+        <div key={i}>
+          <div className="flex items-center justify-between text-sm mb-1">
+            <span className="truncate capitalize">{String(r.label).replace(/_/g, ' ')}</span>
+            <span className="font-bold tabular-nums shrink-0 ml-2">{r.n}</span>
+          </div>
+          <div className="h-2 rounded-full bg-[var(--gm-track)] overflow-hidden">
+            <div className="h-full rounded-full" style={{ width: `${(r.n / max) * 100}%`, background: b.bg }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
