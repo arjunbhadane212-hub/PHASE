@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { registerServiceWorker, syncPushSubscription, disablePush } from '../lib/push';
-import { isCapacitorNative } from '../utils/platform';
+import { isCapacitorNative, isStandaloneDisplay } from '../utils/platform';
+import { identifyUser, resetAnalytics, registerProps, track } from '../lib/analytics';
 
 // The device's local calendar day (YYYY-MM-DD).
 function localDateStr(d = new Date()) {
@@ -159,6 +160,14 @@ export function AuthProvider({ children }) {
         merged = mergeAuthUser(authUser, null);
       }
     }
+    // Tie analytics + A/B assignments to the account so a person's variant is
+    // stable across sessions/devices and conversions attribute correctly.
+    if (merged && typeof merged === 'object' && merged.id) {
+      identifyUser(merged.id, {
+        onboarded: !!merged.onboarding_completed,
+        is_pro: !!merged.is_pro,
+      });
+    }
     setUser(merged);
     // Honour a pending invite link now that we know who this is.
     if (merged && merged.username) maybeAcceptReferral(merged.username);
@@ -173,6 +182,14 @@ export function AuthProvider({ children }) {
     await loadUser(session?.user ?? null);
     setLoading(false);
   }, [loadUser]);
+
+  useEffect(() => {
+    // Tag every event with where it came from so web vs. installed Android app
+    // can be compared (and A/B results split by platform) in PostHog.
+    registerProps({
+      platform: isCapacitorNative() ? 'android_app' : (isStandaloneDisplay() ? 'installed_pwa' : 'web'),
+    });
+  }, []);
 
   useEffect(() => {
     captureReferral();
@@ -205,6 +222,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    track('login_completed', { method: 'password' });
     return loadUser(data.user);
   };
 
@@ -217,6 +235,7 @@ export function AuthProvider({ children }) {
       },
     });
     if (error) throw error;
+    track('signup_completed', { method: 'password' });
     if (data.user) return loadUser(data.user);
     return false;
   };
@@ -268,6 +287,7 @@ export function AuthProvider({ children }) {
     await disablePush().catch(() => {});
     deviceSynced = false;
     await supabase.auth.signOut();
+    resetAnalytics();
     setUser(false);
   };
 

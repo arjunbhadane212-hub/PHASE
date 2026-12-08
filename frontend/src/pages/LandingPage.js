@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useExperiment } from '../hooks/useExperiment';
+import { track } from '../lib/analytics';
 import { motion, AnimatePresence, useInView, useReducedMotion, animate } from 'framer-motion';
 import { Menu, X, ArrowRight, Check, Minus, Gamepad2, Eye, Dumbbell, Brain, Target, Sun } from '../components/icons';
 import { useAuth } from '../contexts/AuthContext';
@@ -58,10 +60,14 @@ function H2({ children, className = '' }) {
   );
 }
 
-function CTA({ children, to = '/signup', dark = false, className = '', testId }) {
+function CTA({ children, to = '/signup', dark = false, className = '', testId, from = 'cta' }) {
+  // Any CTA that sends someone into signup counts as a signup start — the goal
+  // metric for the landing_hero_cta A/B test.
+  const onClick = () => { if (String(to).startsWith('/signup')) track('signup_started', { from }); };
   return (
     <Link
       to={to}
+      onClick={onClick}
       className={`inline-flex items-center justify-center gap-2 h-[52px] px-7 rounded-full text-[17px] font-bold transition hover:opacity-90 active:scale-[0.98] ${
         dark ? 'bg-[#2B3A06] text-[#D4F36B]' : 'bg-[#D4F36B] text-[#2B3A06] shadow-[var(--gm-shadow-cyan)]'
       } ${className}`}
@@ -74,6 +80,10 @@ function CTA({ children, to = '/signup', dark = false, className = '', testId })
 
 export default function LandingPage() {
   const { isAuthenticated } = useAuth();
+  const heroCtaVariant = useExperiment('landing_hero_cta'); // A/B: hero button copy
+  const heroCtaLabel = heroCtaVariant === 'action' ? 'Start free'
+    : heroCtaVariant === 'value' ? 'Build the discipline'
+    : 'Start building, free';
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -193,7 +203,7 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.12 }}
               className="mt-9 flex flex-col sm:flex-row gap-3"
             >
-              <CTA testId="hero-cta-btn">Start building, free <ArrowRight className="w-4 h-4" /></CTA>
+              <CTA testId="hero-cta-btn" from="hero">{heroCtaLabel} <ArrowRight className="w-4 h-4" /></CTA>
               <button
                 onClick={() => go('loop')}
                 className="h-[52px] px-7 rounded-full bg-[var(--gm-card)] text-[17px] font-bold text-[var(--gm-ink)] hover:bg-[var(--gm-badge)] transition-colors"

@@ -135,6 +135,7 @@ export default function ShopView({
   onOpenItem, onOpenCatalog, boxes, onOpenBox,
   essentials, buying, onBuyEssential, onActivateBoost, activeMultiplier, shields, revives,
   earnedLine, onEarnedTitles,
+  dealVariant = 'control',
 }) {
   const calm = usePrefersCalm();
   const navigate = useNavigate();
@@ -292,8 +293,22 @@ export default function ShopView({
                   {model.deal && (
                     <div className="flex flex-col gap-2.5">
                       <div className="rounded-[22px] bg-[#F6B3CE] text-[#4B1530] px-4 py-3 flex items-center justify-between">
-                        <span className={`${MONO} text-[14px] font-black`}>Daily deal</span>
-                        <span className="font-display text-[30px] leading-none">−30%</span>
+                        {dealVariant === 'percent' ? (
+                          <>
+                            <span className="font-display text-[30px] leading-none">30% off</span>
+                            <span className={`${MONO} text-[14px] font-black`}>Today's deal</span>
+                          </>
+                        ) : dealVariant === 'resets' ? (
+                          <>
+                            <span className={`${MONO} text-[14px] font-black`}>−30% · resets at midnight UTC</span>
+                            <span className="font-display text-[30px] leading-none">−30%</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={`${MONO} text-[14px] font-black`}>Daily deal</span>
+                            <span className="font-display text-[30px] leading-none">−30%</span>
+                          </>
+                        )}
                       </div>
                       <ShopCard item={model.deal} gems={gems} onOpen={onOpenItem} layout={model.deal.category === 'banner' ? 'wide' : 'md'} calm={calm}
                         sealed={isSealed(model.deal.id)} onReveal={onReveal} order={2} />

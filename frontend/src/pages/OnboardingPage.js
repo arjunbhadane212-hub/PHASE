@@ -11,6 +11,8 @@ import { QUESTIONS, MODES, HABITS, XP, GEMS, SLOT_LABEL, eyebrow, optionFor } fr
 import PlanPanel from '../components/onboarding/PlanPanel';
 import Paywall from '../components/onboarding/Paywall';
 import { ModeCard, Splash } from '../components/onboarding/ModeParts';
+import { useExperiment } from '../hooks/useExperiment';
+import { track } from '../lib/analytics';
 
 // Onboarding, in order:
 //   intro -> 4 questions -> mode -> first habits -> your plan + Pro offer
@@ -43,6 +45,12 @@ export default function OnboardingPage() {
   const [showSplash, setShowSplash] = useState(false);
   const savingRef = useRef(false);
   const advanceRef = useRef(null);
+
+  // A/B tests on the onboarding funnel (see src/data/experiments.js).
+  const welcomeVariant = useExperiment('onboarding_welcome_headline');
+  const proCtaVariant = useExperiment('onboarding_pro_cta');
+  const freeLabelVariant = useExperiment('onboarding_free_label');
+  const planDefaultVariant = useExperiment('onboarding_plan_default');
 
   const hasPaywall = PAYWALL_ENABLED && !user?.is_pro;
   const total = hasPaywall ? PAY_STEP + 1 : PAY_STEP;
@@ -129,6 +137,7 @@ export default function OnboardingPage() {
 
     if (planId) {
       try {
+        track('pro_checkout_started', { plan: planId, from: 'onboarding' });
         const r = await startCheckout(planId);
         if (r.redirected) return; // the browser is leaving for Stripe
       } catch (e) {
@@ -139,6 +148,13 @@ export default function OnboardingPage() {
         }
       }
     }
+
+    // A/B conversion event — goal for the onboarding headline + free-label tests.
+    track('onboarding_completed', {
+      mode: selectedMode,
+      habit_count: chosenHabits.length,
+      pro_intent: !!planId,
+    });
 
     setSaving(false);
     setShowSplash(true);
@@ -198,7 +214,7 @@ export default function OnboardingPage() {
                 exit={{ opacity: 0, x: -50, scale: 0.98 }}
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               >
-                {currentStep === -1 && <Intro name={user?.first_name} onStart={() => go(0)} />}
+                {currentStep === -1 && <Intro name={user?.first_name} onStart={() => go(0)} variant={welcomeVariant} />}
 
                 {question && (
                   <>
@@ -285,6 +301,9 @@ export default function OnboardingPage() {
                     saving={saving}
                     onPro={(planId) => finish(planId)}
                     onFree={() => finish(null)}
+                    ctaVariant={proCtaVariant}
+                    freeLabelVariant={freeLabelVariant}
+                    defaultPlanVariant={planDefaultVariant}
                   />
                 )}
               </motion.div>
@@ -304,12 +323,17 @@ export default function OnboardingPage() {
   );
 }
 
-function Intro({ name, onStart }) {
+function Intro({ name, onStart, variant = 'control' }) {
+  const headline = variant === 'challenge'
+    ? "Most people quit by day 3."
+    : variant === 'outcome'
+      ? "In 30 days, this is automatic."
+      : "Let's build your plan.";
   return (
     <div>
       <span className={`${eyebrow} text-[var(--gm-muted)]`}>Welcome to Phase</span>
       <h1 className="font-display font-black text-[var(--gm-ink)] text-[44px] sm:text-[60px] leading-[0.9] tracking-[-0.02em] mt-3">
-        {name ? <>Hey {name}.<br /></> : null}Let's build your plan.
+        {name ? <>Hey {name}.<br /></> : null}{headline}
       </h1>
       <p className="text-base sm:text-lg font-medium text-[var(--gm-muted)] mt-5 max-w-md">
         Answer four questions and we'll set up your first habits, your mode and a plan for getting past the point where you usually quit. About a minute.

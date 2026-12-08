@@ -61,9 +61,25 @@ function PlanCard({ plan, selected, onSelect }) {
   );
 }
 
-export default function Paywall({ name, answers, mode, habits, saving, onPro, onFree }) {
-  const [planId, setPlanId] = useState('yearly');
+export default function Paywall({
+  name, answers, mode, habits, saving, onPro, onFree,
+  ctaVariant = 'control', freeLabelVariant = 'control', defaultPlanVariant = 'yearly',
+}) {
+  // A/B: which plan is pre-selected (onboarding_plan_default).
+  const [planId, setPlanId] = useState(defaultPlanVariant === 'monthly' ? 'monthly' : 'yearly');
   const plan = PLANS[planId];
+
+  // A/B: primary button copy (onboarding_pro_cta).
+  const proLabel = ctaVariant === 'value'
+    ? `Unlock your full climb · ${money(plan.price)}/${plan.cadence}`
+    : ctaVariant === 'everything'
+      ? `Get everything · ${money(plan.price)}/${plan.cadence}`
+      : `Start Phase Pro · ${money(plan.price)}/${plan.cadence}`;
+
+  // A/B: free-tier button copy (onboarding_free_label).
+  const freeLabel = freeLabelVariant === 'later' ? 'Maybe later'
+    : freeLabelVariant === 'start_free' ? 'Start free'
+    : 'Continue with Free';
 
   const goal = optionFor('main_goal', answers.main_goal);
   const wall = optionFor('consistency_level', answers.consistency_level);
@@ -178,7 +194,7 @@ export default function Paywall({ name, answers, mode, habits, saving, onPro, on
               className="mt-5 w-full h-[56px] rounded-full bg-[#D4F36B] text-[#2B3A06] text-[18px] font-bold shadow-[var(--gm-shadow-cyan)] hover:opacity-90 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               data-testid="onboarding-pro-btn"
             >
-              {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Start Phase Pro · {money(plan.price)}/{plan.cadence} <ArrowRight className="w-4 h-4" /></>}
+              {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <>{proLabel} <ArrowRight className="w-4 h-4" /></>}
             </button>
             <button
               type="button"
@@ -187,7 +203,7 @@ export default function Paywall({ name, answers, mode, habits, saving, onPro, on
               className="mt-2.5 w-full h-[56px] rounded-full bg-[var(--gm-bg)] text-[var(--gm-ink)] text-[17px] font-bold hover:bg-[var(--gm-badge)] transition disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="onboarding-free-btn"
             >
-              Continue with Free
+              {freeLabel}
             </button>
 
             <p className="mt-4 text-center text-[14px] font-medium text-[var(--gm-muted)] leading-snug">

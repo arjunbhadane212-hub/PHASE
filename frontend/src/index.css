@@ -201,6 +201,34 @@ body {
 /* Floating bottom nav clears the home indicator / fold hinge. */
 .ph-nav-safe { margin-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
 
+/* ============================================================
+   Device hardening — the safety net for screens we can't test:
+   flip-cover phones, foldables, tablets, laptops, ultrawide. The
+   layout is single-column and already reflows; this guarantees
+   nothing ever forces a sideways scroll or blows out a row.
+   ============================================================ */
+html, body { max-width: 100%; overflow-x: hidden; }
+/* clip (not hidden) keeps position: sticky working on inner asides. */
+#root { overflow-x: clip; }
+/* Media and the hand-drawn SVG art never exceed their column. */
+img, svg, video, canvas { max-width: 100%; }
+/* Long unbroken strings — a pasted goal, a long username, a huge gem
+   count — wrap instead of pushing their row past the screen edge. */
+.break-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+
+/* On landscape phones the viewport is very short. Full-screen takeovers
+   already scroll (.screen-fit); make sure Radix dialogs/sheets do too,
+   so a button is never stranded below the fold. */
+@media (max-height: 520px) and (orientation: landscape) {
+  [role="dialog"] { max-height: 100dvh; overflow-y: auto; }
+}
+
+/* Cap body text width on very wide monitors so lines stay readable;
+   purely a comfort guard — the app's own per-page max-w still governs. */
+@media (min-width: 1600px) {
+  .ph-wide-cap { max-width: 1400px; margin-left: auto; margin-right: auto; }
+}
+
 h1, h2, h3, h4, h5, h6 {
   font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 700;

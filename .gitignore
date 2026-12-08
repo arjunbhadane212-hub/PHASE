@@ -108,3 +108,6 @@ credentials.json
 _push_tmp/
 Claude outputs/
 FOCUS_MODE_HOME_PROMPT.md
+
+# Built Android artifacts (sideload copies)
+*.apk

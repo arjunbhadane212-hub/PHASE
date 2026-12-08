@@ -7,6 +7,9 @@ import { showAuthSplash } from '../components/auth/AuthSplashHost';
 import { friendlyAuthError, checkEmail } from '../lib/authErrors';
 import AuthShell, { AuthTitle, AuthField, AuthError, PrimaryButton, SignupPanel, eyebrow } from '../components/auth/AuthShell';
 import GoogleButton from '../components/auth/GoogleButton';
+import { useExperiment } from '../hooks/useExperiment';
+import { useEffect } from 'react';
+import { track } from '../lib/analytics';
 
 // Two short steps instead of one long form: account first (email + password),
 // then your name. The confirm-password field is gone — the reveal toggle does
@@ -31,6 +34,16 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null); // { title, detail }
   const [fieldErrors, setFieldErrors] = useState({});
+
+  // A/B: signup headline (signup_headline). Also mark signup as started so the
+  // landing_hero_cta test has its goal even when users reach signup directly.
+  const headlineVariant = useExperiment('signup_headline');
+  useEffect(() => { track('signup_started', { from: 'signup_page' }); }, []);
+  const signupTitle = headlineVariant === 'social'
+    ? { title: 'Make discipline something you flex', sub: 'Free forever. Takes a minute.' }
+    : headlineVariant === 'outcome'
+      ? { title: 'Your first streak starts today', sub: 'Free forever. Takes a minute.' }
+      : { title: 'Create your account', sub: 'Takes a minute. Free forever.' };
 
   const passwordChecks = passwordChecksFor(formData.password);
   const isPasswordValid = passwordChecks.every((c) => c.ok);
@@ -102,7 +115,7 @@ export default function SignupPage() {
             exit={{ opacity: 0, x: -50 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           >
-            <AuthTitle title="Create your account" sub="Takes a minute. Free forever." testId="signup-title" />
+            <AuthTitle title={signupTitle.title} sub={signupTitle.sub} testId="signup-title" />
             <AuthError testId="signup-error">{error}</AuthError>
 
             <GoogleButton label="Sign up with Google" testId="signup-google-btn" />

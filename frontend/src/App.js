@@ -39,6 +39,7 @@ const DevLeaguePage = lazy(() => import("./pages/DevLeaguePage"));
 const DevShopPage = lazy(() => import("./pages/DevShopPage"));
 const DevTitlesPage = lazy(() => import("./pages/DevTitlesPage"));
 const DevProgressPage = lazy(() => import("./pages/DevProgressPage"));
+const DevExperimentsPage = lazy(() => import("./pages/DevExperimentsPage"));
 const PrivacyPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.TermsPage })));
 const HelpPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.HelpPage })));
@@ -261,6 +262,9 @@ function AppRoutes() {
       )}
       {process.env.NODE_ENV !== "production" && (
         <Route path="/dev/progress" element={<DevProgressPage />} />
+      )}
+      {process.env.NODE_ENV !== "production" && (
+        <Route path="/dev/experiments" element={<DevExperimentsPage />} />
       )}
 
       {/* Legal + help (linked from signup and Settings; required by the app stores) */}

@@ -13,6 +13,8 @@ import CatalogIndex from '../components/shop/CatalogIndex';
 import DropIntro from '../components/shop/DropIntro';
 import { buildShopModel, ROTATING } from '../components/shop/shopModel';
 import { supabase } from '../lib/supabaseClient';
+import { useExperiment } from '../hooks/useExperiment';
+import { track } from '../lib/analytics';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The Shop — v3 "Drops" (Nov 2026). Data + actions only; the page body is
@@ -55,6 +57,7 @@ export default function ShopPage() {
   const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
   const { gems, fetchGameStatus, activeBoostMultiplier } = useGame();
+  const dealVariant = useExperiment('shop_deal_emphasis'); // A/B: featured-drop badge
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -223,6 +226,11 @@ export default function ShopPage() {
     try {
       const { data, error } = await supabase.rpc('purchase_shop_item', { p_shop_item_id: item.id });
       if (error) throw error;
+      // A/B conversion event — goal for shop_deal_emphasis.
+      track('shop_item_purchased', {
+        category: item.category, tier: item.tier, price_gems: item.price_gems ?? null,
+        featured: !!item.featured, deal_variant: dealVariant,
+      });
       soundEngine.purchase();
       if (item.tier !== 'common') setTimeout(() => soundEngine.reveal(item.tier === 'mythic' ? 'mythic' : item.tier === 'legendary' ? 'legendary' : 'rare'), 160);
       if (ROTATING.includes(item.category)) setJustBought({ id: item.id, t: Date.now() });
@@ -241,6 +249,7 @@ export default function ShopPage() {
     try {
       const { data, error } = await supabase.rpc('buy_xp_boost', { p_shop_item_id: item.id });
       if (error) throw error;
+      track('xp_boost_purchased', { multiplier: data?.bought_multiplier ?? null });
       soundEngine.purchase();
       toast.success(`${data.bought_multiplier}× XP is on for 24 hours`);
       await Promise.all([fetchShop(), fetchGameStatus()]);
@@ -292,6 +301,7 @@ export default function ShopPage() {
         essentials={essentials} buying={buying} onBuyEssential={handleBuy} onActivateBoost={handleActivateBoost}
         activeMultiplier={activeBoostMultiplier} shields={user?.streak_shields || 0} revives={user?.streak_revives || 0}
         earnedLine={earnedLine} onEarnedTitles={() => navigate('/dashboard/profile')}
+        dealVariant={dealVariant}
       />
 
       <AnimatePresence>
@@ -323,6 +333,7 @@ export default function ShopPage() {
           try {
             const { data, error } = await supabase.rpc('open_loot_box', { p_loot_box_id: lootBoxId });
             if (error) throw error;
+            track('loot_box_opened', { box: id });
             setOpenedBoxId(null);
             setOpeningState({ boxId: id, items: adaptRolledItems(data.items) });
           } catch (e) {

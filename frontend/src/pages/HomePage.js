@@ -24,6 +24,8 @@ import { toast } from 'sonner';
 import { drainTitleUnlocks } from '../components/profile/TitleUnlockToast';
 import { soundEngine } from '../utils/SoundEngine';
 import { GameArt, LevelEmblem } from '../components/art';
+import { useExperiment } from '../hooks/useExperiment';
+import { track } from '../lib/analytics';
 
 // Client's LOCAL calendar day (YYYY-MM-DD). The complete/uncomplete RPCs key
 // completions on this instead of the server's UTC day, so a habit finished near
@@ -44,6 +46,10 @@ export default function HomePage() {
   const { user, refreshUser } = useAuth();
   const { isGameMode } = useMode();
   const { activeBoostMultiplier, currentRoast, showRoast, dismissRoast, fetchGameStatus } = useGame();
+
+  // A/B tests on the core loop (see src/data/experiments.js).
+  const emptyCtaVariant = useExperiment('home_empty_cta');
+  const completeFeedbackVariant = useExperiment('habit_complete_feedback');
 
   // Streak Shield / Revive counts live on the Supabase users row (the working
   // data path), not the legacy game-status backend.
@@ -175,6 +181,22 @@ export default function HomePage() {
       // A title just unlocked -> drain the durable notification(s) it wrote
       // and toast them (marks them read, so the app-load catch-up won't repeat).
       if (data?.newly_unlocked?.length) drainTitleUnlocks();
+
+      // A/B conversion event — goal for habit_complete_feedback.
+      track('habit_completed', {
+        mode: isGameMode ? 'game' : 'focus',
+        xp: data?.xp_earned ?? 0,
+        gems: data?.gems_earned ?? 0,
+        streak_extended: !!data?.streak_extended,
+        after_roast: !!showRoast,
+      });
+
+      // habit_complete_feedback test: vary the reinforcement on a check-off.
+      if (isGameMode && completeFeedbackVariant === 'loud' && data?.xp_earned) {
+        toast.success(`+${data.xp_earned} XP — keep the streak alive`, { duration: 1800 });
+      } else if (isGameMode && completeFeedbackVariant === 'calm') {
+        toast.success('Done. One more rep toward who you’re becoming.', { duration: 1800 });
+      }
 
       setQuestKey((k) => k + 1);
       const levelUp = isGameMode && data.level_up
@@ -480,8 +502,16 @@ export default function HomePage() {
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 bg-[var(--gm-card)]">
               <SparkleIcon className="w-8 h-8 text-[var(--gm-muted)]" />
             </div>
-            <h3 className="text-xl font-extrabold font-display mb-2 text-[var(--gm-ink)]">No habits yet</h3>
-            <p className="mb-6 text-[var(--gm-muted)]">{isGameMode ? 'Add your first habit to start earning XP and gems' : 'Add your first habit to start tracking'}</p>
+            <h3 className="text-xl font-extrabold font-display mb-2 text-[var(--gm-ink)]">
+              {emptyCtaVariant === 'momentum' ? 'Start the streak'
+                : emptyCtaVariant === 'identity' ? 'Who are you becoming?'
+                : 'No habits yet'}
+            </h3>
+            <p className="mb-6 text-[var(--gm-muted)]">
+              {emptyCtaVariant === 'momentum' ? 'Add one habit. Day one starts the moment you check it off.'
+                : emptyCtaVariant === 'identity' ? 'Pick the first habit of the person you’re becoming.'
+                : (isGameMode ? 'Add your first habit to start earning XP and gems' : 'Add your first habit to start tracking')}
+            </p>
             <AddHabitDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} onSuccess={fetchHabits} isGameMode={isGameMode} />
           </div>
         ) : (
@@ -933,6 +963,13 @@ function AddHabitDialog({ open, onOpenChange, onSuccess, isGameMode, trigger }) 
         session_duration: formData.session_duration || 15,
       });
       if (error) throw error;
+
+      // A/B conversion event — goal for home_empty_cta.
+      track('habit_created', {
+        time_of_day: formData.time_of_day,
+        difficulty: formData.difficulty,
+        mode: isGameMode ? 'game' : 'focus',
+      });
 
       toast.success('Habit created!');
       onOpenChange(false);
