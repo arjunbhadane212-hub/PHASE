@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { NavLink, useOutlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAndroidBackButton, useBackHandler } from '../hooks/useBackButton';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { SPRING } from '../lib/motion';
 import { toast } from 'sonner';
@@ -47,9 +48,26 @@ export default function DashboardLayout() {
   const { isGameMode } = useMode();
   const { refreshUser } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [profileOpen, setProfileOpen] = useState(false);
   const proHandled = useRef(false);
+
+  // Android hardware/gesture back. The profile side panel registers first so a
+  // back press closes it before touching navigation. Then: step back through
+  // history if there's any, else land on Home, else (already on Home with no
+  // history) let the shell minimize the app.
+  useBackHandler(useCallback(() => {
+    if (profileOpen) { setProfileOpen(false); return true; }
+    return false;
+  }, [profileOpen]));
+
+  useAndroidBackButton(useCallback(() => {
+    const idx = window.history.state?.idx ?? 0;
+    if (idx > 0) { navigate(-1); return true; }
+    if (location.pathname !== '/dashboard') { navigate('/dashboard'); return true; }
+    return false;
+  }, [navigate, location.pathname]));
 
   // Back from Stripe Checkout (?pro=success | ?pro=cancelled). The webhook that
   // flips users.is_pro can land a moment after the redirect, so poll the
@@ -135,8 +153,9 @@ export default function DashboardLayout() {
         ))}
       </aside>
 
-      {/* Main content */}
-      <main className="md:ml-20 pb-32 md:pb-0 min-h-screen">
+      {/* Main content — pad the top by the status-bar / notch inset so page
+          headers never hide under it on edge-to-edge devices (0 in a browser). */}
+      <main className="md:ml-20 pb-32 md:pb-0 min-h-screen" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <ErrorBoundary resetKey={location.pathname}>
           {/* UI v3: instant swap + a tiny 14px glide (no exit wait = no delay) */}
           <motion.div key={location.pathname}

@@ -177,9 +177,11 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     captureReferral();
     checkAuth();
-    // Native only: catch the Google OAuth deep link and complete the session.
+    // Native only: catch the Google OAuth deep link and complete the session,
+    // and set the status-bar icon style for the light UI v3 surface.
     if (isCapacitorNative()) {
       import('../lib/nativeAuth').then((m) => m.initNativeAuthDeepLink()).catch(() => {});
+      import('../lib/nativeApp').then((m) => m.initNativeStatusBar()).catch(() => {});
     }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
