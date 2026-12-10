@@ -109,6 +109,39 @@ export function Marquee({ text, color, rows = 3, speed = 24, z = 2, outline = fa
   );
 }
 
+// Radial starburst behind the hero: flat triangular rays fanning from the
+// centre, popping in with a scale overshoot and turning slowly. Celebration,
+// not glow — every ray is a hard-edged solid triangle. One colour (subtle, to
+// frame the item) or the five-colour Phase palette (the mythic show).
+export function RayBurst({ colors, count = 16, z = 6, opacity = 0.85, width = 30, spin = 24 }) {
+  const rays = useMemo(() => Array.from({ length: count }).map((_, i) => ({
+    a: (360 / count) * i, c: colors[i % colors.length],
+  })), [count, colors.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <motion.div
+      className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none"
+      style={{ zIndex: z }}
+      initial={{ scale: 0.3, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.5, ease: [0.2, 0.9, 0.2, 1] }}
+    >
+      <motion.div
+        style={{ position: 'relative', width: 0, height: 0 }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: spin, ease: 'linear', repeat: Infinity }}
+      >
+        {rays.map((r, i) => (
+          <div key={i} style={{
+            position: 'absolute', left: 0, top: 0, width, height: '78vh', background: r.c, opacity,
+            transformOrigin: '50% 0%', transform: `translateX(-50%) rotate(${r.a}deg)`,
+            clipPath: 'polygon(50% 0, 100% 100%, 0 100%)',
+          }} />
+        ))}
+      </motion.div>
+    </motion.div>
+  );
+}
+
 // Cinema bars.
 export function Letterbox({ show, h = 11, z = 75 }) {
   const style = { height: 0, zIndex: z };

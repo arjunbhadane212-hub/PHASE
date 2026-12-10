@@ -19,7 +19,7 @@ import { soundEngine } from '../utils/SoundEngine';
 import PhaseBoxArt, { tierFor } from './PhaseBoxArt';
 import Walkout from './boxopen/Walkout';
 import { tierOf, kindOf, displayName, MiniArt, KIND_LABEL } from './boxopen/Hero';
-import { useShake, usePrefersCalm } from './boxopen/fx';
+import { useShake, usePrefersCalm, RayBurst } from './boxopen/fx';
 
 const STAGE_BG = '#0E1012';
 const CRACKS_NEEDED = 3;
@@ -98,7 +98,9 @@ export default function BoxOpening({ boxId, rolledItems, onContinue }) {
       {/* ---------------------------- CHARGE ---------------------------- */}
       {phase === 'charge' && (
         <motion.div className="absolute inset-0 flex flex-col items-center justify-center" animate={controls}>
-          <div className="relative flex items-center justify-center" style={{ width: boxPx, height: boxPx }}>
+          {/* the box blows open into a burst of the box's own light */}
+          {opened && !calm && <RayBurst colors={[t.accent]} count={16} opacity={0.5} width={26} z={1} spin={14} />}
+          <div className="relative z-[2] flex items-center justify-center" style={{ width: boxPx, height: boxPx }}>
             {/* rising light column from the lid seam (flat solid bar, no blur) */}
             <motion.div
               className="absolute pointer-events-none"

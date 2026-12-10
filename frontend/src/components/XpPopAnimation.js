@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import FullscreenPortal from './FullscreenPortal';
 
 export default function XpPopAnimation({ xpEvents }) {
   // xpEvents: array of { id, amount, boost }
@@ -19,6 +20,7 @@ export default function XpPopAnimation({ xpEvents }) {
   if (pops.length === 0) return null;
 
   return (
+    <FullscreenPortal>
     <div className="fixed inset-0 pointer-events-none z-[100] flex items-center justify-center" data-testid="xp-pop-container">
       {pops.map((pop, i) => (
         <div
@@ -37,5 +39,6 @@ export default function XpPopAnimation({ xpEvents }) {
         </div>
       ))}
     </div>
+    </FullscreenPortal>
   );
 }

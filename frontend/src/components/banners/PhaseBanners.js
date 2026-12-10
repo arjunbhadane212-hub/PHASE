@@ -1,196 +1,281 @@
 // =============================================================================
 // Phase Banners — the single source of banner art for the WHOLE app.
 //
-// One art set, keyed by the real shop_items `banner_*` keys, so the shop tile
-// and the equipped profile banner render from the exact same component — what
-// you buy is what you wear. (Old internal names starter_/delta_/phase_* are
-// kept as aliases so any lingering caller still resolves.)
+// One art set, keyed by the real shop_items `banner_*` keys, so the shop tile,
+// the equipped profile banner and the box-opening reveal all render from the
+// exact same component — what you buy is what you wear.
 //
-// Rebuilt Oct 2026 (profile remodel): on-theme cyan/lime only — NO blue, NO
-// diagonal linear-gradients, no flat line-work. Every banner has depth (a soft
-// radial bloom + a natural glow + a live accent); rarity adds motion/dual-tone,
-// not just "more". Every one is pure inline SVG, no image assets.
+// REDESIGN v3 (Dec 2026): the previous passes were abstract line/dot patterns
+// ("random vectors"). This set treats every banner as a DESIGNED SCENE in the
+// app's own hand-drawn "Chunk" language: a composed background with real depth
+// (graded skies, layered mountains / water / cities) and a dimensional,
+// side-lit hero object reused straight from the app's art system
+// (art/phaseArt.js — the same flame / bolt / sun / gem / planet you see on
+// badges and the shop). Rarity escalates from a single quiet scene to animated
+// five-colour showpieces. Flat, no glow, no diagonal gradients, no purple.
 //
-// All art is authored as self-contained SVG markup keyed by a per-instance uid
-// (so multiple banners on one screen never share gradient/filter ids) and
-// rendered through one wrapper. viewBox 0 0 375 160, scaled to fill + cropped.
+// Pure inline SVG, no image assets. Built per-instance (a `uid` makes every
+// gradient / mask id unique) so many banners can share one screen safely.
+// viewBox 0 0 375 160, scaled to fill + cropped.
 // =============================================================================
 import { useId, useMemo } from 'react';
+import { GAME, MOTIF, tone, capsule, circle, mix, PAL, INK, WHITE, uniq } from '../../art/phaseArt';
 
-const C = { cyan: '#9DD3F7', cyanDim: '#6FB4E0', lime: '#D4F36B', white: '#F8FCE8' };
+// scene palette (UI v3 surfaces + a few deep night tones for skies/space)
+const C = {
+  sky: PAL.sky, lime: PAL.lime, sun: PAL.sun, coral: PAL.coral, pink: PAL.pink,
+  skyInk: '#0B2E45', limeInk: '#2B3A06', sunInk: '#4A3500', coralInk: '#4D1A0B', pinkInk: '#4B1530',
+  ink: INK, white: WHITE, paper: '#F5F4EF',
+  night1: '#0A1A2E', night2: '#123152', nightDeep: '#060D18',
+  sea1: '#0B2436', sea2: '#16486B',
+};
+const FIVE = [C.lime, C.sun, C.coral, C.pink, C.sky];
 
-// Flat pass (Nov 2026): the soft-bloom vignettes and Gaussian "glow" filters
-// read as generic AI art, so they are stripped here, once, for every banner.
-// What remains is line work + flat colour; legendary/mythic keep their
-// structural gradients (aurora curtains, eclipse corona) because those ARE the art.
-const deglow = (inner) => inner
-  .replace(/ filter="url\(#[^)"]*gl\)"/g, '')
-  .replace(/<rect width="375" height="160" fill="url\(#[^)"]*bl\)"\/>/g, '');
-const svg = (inner) =>
-  `<svg viewBox="0 0 375 160" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">${deglow(inner)}</svg>`;
-const bg = (h) => `<rect width="375" height="160" fill="${h || '#06090B'}"/>`;
-const glow = (u, dev) =>
-  `<filter id="${u}gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${dev || 3}"/></filter>`;
-const bloom = (u, cx, cy, col, op) =>
-  `<radialGradient id="${u}bl" cx="${cx}%" cy="${cy}%" r="62%"><stop offset="0%" stop-color="${col}" stop-opacity="${op}"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
-// deterministic pseudo-random so a star field is stable per instance
-const rng = (seed) => { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-const stars = (u, n, seed, limeChance = 0.3, maxY = 160) => {
-  const r = rng(seed); let out = '';
-  for (let i = 0; i < n; i++) {
-    const x = (r() * 375).toFixed(0), y = (r() * maxY).toFixed(0), rad = (r() * 1.2 + 0.3).toFixed(1);
-    out += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${r() < limeChance ? C.lime : C.white}" fill-opacity="${(r() * 0.6 + 0.2).toFixed(2)}"/>`;
-  }
-  return out;
+const P = (d, c, o) => `<path d="${d}" fill="${c}"${o != null ? ` fill-opacity="${o}"` : ''}/>`;
+const S = (d, c, w, o) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o != null ? ` stroke-opacity="${o}"` : ''}/>`;
+
+const svg = (defs, inner) =>
+  `<svg viewBox="0 0 375 160" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">${defs ? `<defs>${defs}</defs>` : ''}${inner}</svg>`;
+const fill = (c) => `<rect width="375" height="160" fill="${c}"/>`;
+const vGrad = (u, stops) => `<linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c]) => `<stop offset="${o}%" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const sky = (u) => `<rect width="375" height="160" fill="url(#${u}s)"/>`;
+
+// place a 100-grid Chunk drawing centred at (cx,cy), scaled.
+const place = (cx, cy, s, markup) => `<g transform="translate(${cx} ${cy}) scale(${s}) translate(-50 -50)">${markup}</g>`;
+const G = (name) => (GAME[name] ? GAME[name].art() : '');
+const motif = (name, c) => (MOTIF[name] ? MOTIF[name](c) : '');
+
+// a dimensional, side-lit ball (sun / moon / planet / orb) — plain layered paths
+const ball = (cx, cy, r, c, { lip = 3, hi = true } = {}) => {
+  const t = tone(c);
+  return P(circle(cx, cy + lip, r), t.deep)
+    + P(circle(cx, cy, r), t.base)
+    + P(`M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx} ${cy + r} L${cx} ${cy} Z`, t.shade)
+    + (hi ? P(capsule(cx - r * 0.5, cy - r * 0.34, cx - r * 0.16, cy - r * 0.6, r * 0.16), t.light) : '');
+};
+// a dimensional rounded slab (bars / monolith / chips)
+const rr = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}a${r} ${r} 0 0 1 ${r} ${r}V${y + h - r}a${r} ${r} 0 0 1 ${-r} ${r}H${x + r}a${r} ${r} 0 0 1 ${-r} ${-r}V${y + r}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+const chunk = (x, y, w, h, r, c, { lip = 4 } = {}) => {
+  const t = tone(c);
+  return P(rr(x, y + lip, w, h, r), t.deep)
+    + P(rr(x, y, w, h, r), t.base)
+    + P(`M${x + w * 0.54} ${y}H${x + w - r}a${r} ${r} 0 0 1 ${r} ${r}V${y + h - r}a${r} ${r} 0 0 1 ${-r} ${r}H${x + w * 0.54}Z`, t.shade)
+    + P(capsule(x + r + 3, y + 5, x + w * 0.42, y + 5, 2.6), t.light);
 };
 
-// ── COMMON ───────────────────────────────────────────────────────────────
+// deterministic star field
+const rng = (s) => { let x = s % 2147483647; if (x <= 0) x += 2147483646; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
+const stars = (seed, n, maxY = 160, base = C.white, accent = C.sky, accentChance = 0.22) => {
+  const r = rng(seed); let o = '';
+  for (let i = 0; i < n; i++) { const x = (r() * 375).toFixed(0), y = (r() * maxY).toFixed(0), rad = (r() * 1.2 + 0.5).toFixed(1); o += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${r() < accentChance ? accent : base}" fill-opacity="${(r() * 0.55 + 0.4).toFixed(2)}"/>`; }
+  return o;
+};
+
+// one mountain: base + right-face shade + optional snow cap
+const peak = (px, py, bw, baseY, base, shade, snow) => {
+  let s = P(`M${px - bw} ${baseY} L${px} ${py} L${px + bw} ${baseY} Z`, base)
+    + P(`M${px} ${py} L${px + bw} ${baseY} L${px} ${baseY} Z`, shade);
+  if (snow) { const h = baseY - py; s += P(`M${px} ${py} L${px + bw * 0.26} ${py + h * 0.26} L${px + bw * 0.1} ${py + h * 0.2} L${px} ${py + h * 0.3} L${px - bw * 0.12} ${py + h * 0.2} L${px - bw * 0.28} ${py + h * 0.26} Z`, snow); }
+  return s;
+};
+// a rolling hill band with a rounded crest
+const hill = (cx, w, h, baseY, color) => P(`M${cx - w} 165 L${cx - w} ${baseY} Q${cx} ${baseY - h} ${cx + w} ${baseY} L${cx + w} 165 Z`, color);
+
+// ── COMMON — one clean scene, one hero ─────────────────────────────────────
 function grid(u) {
-  let v = ''; for (let i = 0; i <= 9; i++) { const x = i * 375 / 9; v += `<line x1="${x}" y1="0" x2="187" y2="152" stroke="${C.cyan}" stroke-opacity=".16"/>`; }
-  let h = ''; [36, 60, 86, 114, 144].forEach((y) => { const sp = (y / 152) * 130; h += `<line x1="${187 - 150 - sp}" y1="${y}" x2="${187 + 150 + sp}" y2="${y}" stroke="${C.cyan}" stroke-opacity=".12"/>`; });
-  let n = ''; [[120, 86], [230, 60], [280, 114]].forEach(([x, y]) => { n += `<circle cx="${x}" cy="${y}" r="2.4" fill="${C.cyan}" filter="url(#${u}gl)"/>`; });
-  return svg(`<defs>${glow(u, 2)}${bloom(u, 50, 108, C.cyan, .3)}</defs>${bg('#070B0D')}${v}${h}<rect width="375" height="160" fill="url(#${u}bl)"/><line x1="0" y1="114" x2="375" y2="114" stroke="${C.cyan}" stroke-opacity=".55" stroke-width="1.4" filter="url(#${u}gl)"/>${n}`);
+  // tech arena: night sky + a SOLID checkerboard floor receding to a glowing
+  // horizon + a hovering gem. Filled tiles, not thin lines.
+  const hz = 84;
+  const farX = (i) => 187 + i * 9, nearX = (i) => 187 + i * 62;
+  const xAt = (i, y) => { const t = (y - hz) / (162 - hz); return (farX(i) + (nearX(i) - farX(i)) * t).toFixed(1); };
+  const ys = [hz, 90, 98, 110, 126, 146, 162];
+  let floor = '';
+  for (let r = 0; r < ys.length - 1; r++) for (let i = -5; i < 5; i++) {
+    const y0 = ys[r], y1 = ys[r + 1];
+    floor += P(`M${xAt(i, y0)} ${y0} L${xAt(i + 1, y0)} ${y0} L${xAt(i + 1, y1)} ${y1} L${xAt(i, y1)} ${y1} Z`,
+      (i + r) & 1 ? mix(C.skyInk, C.sky, 0.24) : C.skyInk);
+  }
+  return svg(vGrad(u, [[0, C.night2], [100, C.night1]]),
+    sky(u) + stars(2, 16, hz - 8, C.white, C.sky, 0.3) + floor
+    + P(`M0 ${hz - 3} H375 V${hz} H0 Z`, C.sky) + place(187, 50, 0.6, G('gem')));
 }
 function circuit(u) {
-  const ys = [26, 48, 72, 100, 126, 148]; let l = ys.map((y) => `<line x1="0" y1="${y}" x2="375" y2="${y}" stroke="${C.cyan}" stroke-opacity=".12"/>`).join('');
-  const nodes = [[60, 48], [150, 100], [230, 72], [300, 126], [95, 126], [190, 148]];
-  let n = nodes.map(([x, y], i) => `<line x1="${x}" y1="${y - 14}" x2="${x}" y2="${y}" stroke="${C.cyan}" stroke-opacity=".3"/><circle cx="${x}" cy="${y}" r="2.6" fill="${i % 4 === 0 ? C.lime : C.cyan}" fill-opacity=".6"/>`).join('');
-  return svg(`<defs>${glow(u, 2.4)}${bloom(u, 40, 62, C.cyan, .26)}</defs>${bg('#070B0D')}<rect width="375" height="160" fill="url(#${u}bl)"/>${l}${n}<line x1="0" y1="100" x2="375" y2="100" stroke="${C.cyan}" stroke-opacity=".75" stroke-width="1.6" filter="url(#${u}gl)"/><circle cx="150" cy="100" r="4.5" fill="${C.cyan}" filter="url(#${u}gl)"/>`);
+  // motherboard: lime board + THICK solid ink traces + dimensional chips + a bolt
+  const ink = C.limeInk, T = (d) => S(d, ink, 6);
+  const traces = T('M-5 42 H66 L92 68 H150') + T('M380 58 H302 L278 94 H150')
+    + T('M38 150 V116 L66 90') + T('M332 150 V118 L302 94') + T('M150 116 H228 L248 136 H322');
+  const node = (x, y) => P(circle(x, y, 5.5), C.sky) + P(circle(x, y, 2.4), ink);
+  const nodes = [[66, 42], [150, 68], [302, 58], [66, 90], [150, 116], [322, 136]].map(([x, y]) => node(x, y)).join('');
+  const chips = chunk(32, 28, 30, 22, 4, mix(C.limeInk, C.lime, 0.22)) + chunk(300, 26, 36, 24, 4, C.sky)
+    + chunk(300, 116, 32, 26, 4, mix(C.limeInk, C.lime, 0.22));
+  const cpu = chunk(155, 56, 64, 56, 10, mix(C.limeInk, C.lime, 0.05));
+  return svg(null, fill(C.lime) + traces + nodes + chips + cpu + place(187, 82, 0.6, G('bolt')));
 }
 function pulse(u) {
-  let r = ''; for (let i = 1; i <= 6; i++) { r += `<ellipse cx="78" cy="80" rx="${i * 44}" ry="${i * 28}" fill="none" stroke="${C.cyan}" stroke-opacity="${0.55 - i * 0.07}" stroke-width="${2.4 - i * 0.22}"/>`; }
-  return svg(`<defs>${glow(u, 4)}${bloom(u, 20, 50, C.cyan, .34)}</defs>${bg('#070B0D')}<rect width="375" height="160" fill="url(#${u}bl)"/>${r}<circle cx="78" cy="80" r="6" fill="${C.cyan}" filter="url(#${u}gl)"/><circle cx="78" cy="80" r="2.5" fill="#fff"/>`);
+  // sonar bullseye: SOLID filled concentric coral rings + a dimensional lime orb
+  const cx = 150, cy = 82;
+  const rings = [152, 122, 95, 69, 44].map((r, i) =>
+    P(circle(cx, cy, r), i & 1 ? C.coral : mix(C.coral, C.coralInk, 0.18))).join('');
+  const sat = P(circle(cx + 92, cy - 6, 6), C.sun) + P(circle(cx - 69, cy + 12, 5), C.sky);
+  return svg(null, fill(C.coral) + rings + sat + ball(cx, cy, 24, C.lime));
 }
-// ── RARE ─────────────────────────────────────────────────────────────────
+function chevron(u) {
+  // bold SOLID ascending chevron bands on sun + a dimensional bolt at the apex
+  const band = (yb, col) => P(`M-5 ${yb} L187 ${yb - 42} L380 ${yb} L380 ${yb + 18} L187 ${yb - 24} L-5 ${yb + 18} Z`, col);
+  let c = ''; for (let i = 0; i < 5; i++) c += band(176 - i * 26, i & 1 ? C.sun : mix(C.sun, C.sunInk, 0.18));
+  return svg(null, fill(C.sun) + c + place(187, 52, 0.52, G('bolt')));
+}
+function skyline(u) {
+  const back = mix(C.skyInk, C.sky, 0.45), front = C.skyInk;
+  const row = (hs, baseW, y0, col, lights) => { let o = ''; let x = -6; hs.forEach((h) => { const w = baseW + (h % 3) * 4; o += P(`M${x} 160 L${x} ${160 - h} L${x + w} ${160 - h} L${x + w} 160 Z`, col); if (lights) for (let r2 = 0; r2 < 2; r2++) for (let cc = 0; cc < 2; cc++) o += P(`M${x + 6 + cc * 10} ${160 - h + 10 + r2 * 14} h5 v6 h-5 Z`, C.sun, 0.7); x += w + 3; }); return o; };
+  return svg(vGrad(u, [[0, mix(C.sky, C.white, 0.25)], [100, C.sky]]), sky(u) + ball(292, 52, 24, C.sun)
+    + row([54, 40, 66, 48, 72, 58, 44, 60, 50, 68, 46], 30, 0, back)
+    + row([86, 64, 104, 78, 120, 92, 70, 110, 82, 96, 74], 34, 0, front, true));
+}
+
+// ── RARE — a scene with weather / time of day ──────────────────────────────
 function current(u) {
-  const wave = (y, a, p) => { let d = 'M0 ' + y; for (let x = 0; x <= 375; x += 12) d += ` L${x} ${(y + Math.sin(x / 58 + p) * a).toFixed(1)}`; return d; };
-  const ys = [48, 68, 90, 112, 132]; let w = ys.map((y, i) => `<path d="${wave(y, 10 - i, i * 0.7)}" fill="none" stroke="${C.cyan}" stroke-opacity="${0.6 - i * 0.09}" stroke-width="${i === 0 ? 1.8 : 1.3}" ${i === 0 ? `filter="url(#${u}gl)"` : ''}/>`).join('');
-  return svg(`<defs>${glow(u, 3)}${bloom(u, 50, 40, C.cyan, .24)}</defs>${bg('#06090C')}<rect width="375" height="160" fill="url(#${u}bl)"/>${w}`);
+  // moonlit sea: night sky + stars + dimensional moon + SOLID layered wave bands
+  const mX = 292, mY = 48;
+  const band = (y, amp, col) => { let d = `M-5 ${y}`; for (let x = 0; x <= 380; x += 38) d += ` Q${x + 19} ${(y - amp).toFixed(0)} ${x + 38} ${y}`; return P(d + ` L380 162 L-5 162 Z`, col); };
+  let refl = ''; for (let i = 0; i < 4; i++) refl += P(rr(mX - (6 + i * 3), 100 + i * 13, 12 + i * 6, 4, 2), mix(C.sky, C.white, 0.4), 0.55);
+  return svg(vGrad(u, [[0, C.night2], [55, C.sea1], [100, C.nightDeep]]),
+    sky(u) + stars(5, 20, 82, C.white, C.sky, 0.14) + ball(mX, mY, 20, mix(C.sky, C.white, 0.35))
+    + band(94, 7, mix(C.sea2, C.sky, 0.35)) + band(114, 8, C.sea2) + band(134, 9, C.sea1) + refl + band(152, 8, C.nightDeep));
 }
 function topo(u) {
-  let c = ''; for (let i = 1; i <= 8; i++) { const rx = i * 25, ry = i * 16; c += `<path d="M${235 - rx} 80 a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0" fill="none" stroke="${i <= 2 ? C.lime : C.cyan}" stroke-opacity="${0.5 - i * 0.045}" stroke-width="${i <= 2 ? 1.6 : 1.2}" ${i <= 2 ? `filter="url(#${u}gl)"` : ''}/>`; }
-  return svg(`<defs>${glow(u, 3)}${bloom(u, 62, 50, C.cyan, .3)}</defs>${bg('#06090C')}<rect width="375" height="160" fill="url(#${u}bl)"/>${c}`);
+  const t = tone(C.lime);
+  let layers = ''; const cxs = 150;
+  for (let i = 6; i >= 1; i--) { const rx = i * 30, ry = i * 15; layers += P(`M${cxs - rx} 150 A${rx} ${ry} 0 0 1 ${cxs + rx} 150 Z`, i % 2 ? t.shade : mix(t.base, C.sun, 0.12)); }
+  return svg(null, fill(C.lime) + layers + place(150, 86, 0.42, motif('flag', C.coral)));
 }
 function fracture(u) {
-  const p = ['M0 0 L95 55 L155 95 L205 160', 'M95 55 L150 20', 'M155 95 L225 78', 'M155 95 L172 140'];
-  let g = p.map((d) => `<path d="${d}" fill="none" stroke="${C.cyan}" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>`).join('');
-  let cr = p.map((d) => `<path d="${d}" fill="none" stroke="${C.white}" stroke-opacity=".9" stroke-width="1.8" stroke-linecap="round"/>`).join('');
-  return svg(`<defs>${glow(u, 4)}${bloom(u, 30, 20, C.cyan, .3)}</defs>${bg('#06090C')}<rect width="375" height="160" fill="url(#${u}bl)"/>${g}${cr}<circle cx="155" cy="95" r="3.5" fill="${C.lime}" filter="url(#${u}gl)"/>`);
+  // storm: dark sky + cloud banks + a dimensional bolt + rain
+  const cloud = (cx, cy, s, col) => `<g transform="translate(${cx} ${cy}) scale(${s})">${P('M-34 14 a16 16 0 0 1 6 -31 a22 22 0 0 1 42 -2 a16 16 0 0 1 20 10 a14 14 0 0 1 -8 24 Z', col)}</g>`;
+  let rain = ''; for (let i = 0; i < 16; i++) { const x = 20 + i * 22, y = 110 + (i % 3) * 10; rain += S(`M${x} ${y} l-5 14`, C.sky, 1.6, 0.4); }
+  return svg(vGrad(u, [[0, C.night1], [100, C.night2]]), sky(u) + cloud(96, 48, 1.1, mix(C.night2, C.sky, 0.2)) + cloud(270, 40, 1.25, mix(C.night2, C.sky, 0.3)) + rain + place(187, 92, 0.78, G('bolt')));
 }
-function frequency(u, col) {
-  const h = [44, 74, 100, 64, 126, 88, 116, 58, 96, 134, 78, 104, 48, 120, 68];
-  let b = h.map((v, i) => { const x = 14 + i * 24; return `<rect x="${x}" y="${152 - v}" width="10" height="${v}" rx="4" fill="${col}" fill-opacity="${0.3 + (v / 140) * 0.55}"/><rect x="${x}" y="${152 - v}" width="10" height="4" rx="2" fill="${col}" filter="url(#${u}gl)"/>`; }).join('');
-  return svg(`<defs>${glow(u, 2.4)}${bloom(u, 50, 100, col, .2)}</defs>${bg('#07090A')}<rect width="375" height="160" fill="url(#${u}bl)"/>${b}`);
+function frequency(u) {
+  // a soundstage of chunky equalizer bars on pink; one lime bar leads.
+  const h = [40, 70, 100, 62, 118, 150, 110, 58, 92, 128, 74, 100];
+  const bw = 375 / h.length;
+  const bars = h.map((v, i) => chunk(i * bw + 4, 158 - v, bw - 8, v, 4, i === 5 ? C.lime : '#C46E93')).join('');
+  return svg(null, fill(C.pink) + bars);
 }
 function ember(u) {
-  const h = [52, 82, 66, 112, 92, 132, 76, 102, 60, 122, 86, 106, 70];
-  let b = h.map((v, i) => { const x = 20 + i * 27; let d = ''; for (let k = 0; k < Math.floor(v / 17); k++) d += `<circle cx="${x}" cy="${146 - k * 17}" r="3" fill="${C.lime}" fill-opacity="${0.85 - k * 0.11}" ${k === 0 ? `filter="url(#${u}gl)"` : ''}/>`; return d; }).join('');
-  return svg(`<defs>${glow(u, 3)}${bloom(u, 50, 100, C.lime, .22)}</defs>${bg('#070A06')}<rect width="375" height="160" fill="url(#${u}bl)"/>${b}`);
+  let em = ''; const r = rng(9); for (let i = 0; i < 26; i++) { const x = 140 + r() * 100 - 50 + (r() - 0.5) * 60, y = 40 + r() * 90, rad = r() * 2.4 + 1; em += P(circle(x, y, rad), C.sun, 0.5 + r() * 0.5); }
+  return svg(vGrad(u, [[0, mix(C.coral, C.sun, 0.3)], [70, C.coral], [100, '#7a2f18']]), sky(u) + P('M-5 160 L-5 128 Q90 116 187 126 Q290 136 380 124 L380 160 Z', C.coralInk) + em + place(187, 96, 0.7, G('flame')));
 }
-// ── LEGENDARY ──────────────────────────────────────────────────────────────
+function summit(u) {
+  const back = mix(C.skyInk, C.sky, 0.5), front = C.skyInk, shadeB = mix(back, C.ink, 0.12), shadeF = mix(front, C.ink, 0.18);
+  return svg(vGrad(u, [[0, mix(C.sky, C.white, 0.2)], [100, C.sky]]), sky(u) + ball(300, 44, 20, C.sun)
+    + peak(90, 70, 86, 160, back, shadeB, C.white) + peak(250, 84, 80, 160, back, shadeB, C.white)
+    + peak(170, 44, 96, 160, front, shadeF, C.white) + place(170, 44, 0.3, motif('flag', C.lime)));
+}
+function tidal(u) {
+  // a big curling wave with foam
+  const body = 'M-5 160 L-5 110 C60 60 120 150 190 110 C250 78 300 120 380 92 L380 160 Z';
+  const crest = 'M-5 110 C60 60 120 150 190 110 C250 78 300 120 380 92';
+  let foam = ''; const r = rng(3); for (let i = 0; i < 22; i++) { const x = r() * 375, y = 70 + r() * 70; foam += P(circle(x, y, r() * 2 + 1), C.white, 0.5); }
+  return svg(vGrad(u, [[0, mix(C.sky, C.white, 0.3)], [100, C.sky]]), sky(u) + P(body, C.sea2) + P('M-5 160 L-5 128 C70 100 140 170 210 128 C270 100 320 134 380 116 L380 160 Z', C.skyInk) + S(crest, C.white, 3) + foam);
+}
+
+// ── EPIC — richer composition, a stronger hero ─────────────────────────────
+function halftone(u) {
+  // pop-art planet: a big sun ball shaded by a halftone dot field
+  let dots = ''; for (let cx = 0; cx < 10; cx++) for (let cy = 0; cy < 10; cy++) { const x = 60 + cx * 10, y = 36 + cy * 10, dx = x - 110, dy = y - 86, d2 = Math.hypot(dx, dy); if (d2 > 52) continue; const t = Math.min(1, (dx + 52) / 104); dots += P(circle(x, y, 0.6 + (1 - t) * 3.2), C.sunInk, 0.8); }
+  return svg(null, fill(C.sun) + ball(110, 86, 52, C.sun) + dots + place(286, 60, 0.5, G('sparkle')));
+}
+function strata(u) {
+  // canyon gorge: layered walls + sun in the gap + river
+  const wall = (side) => { let o = ''; for (let i = 0; i < 8; i++) { const w = 150 - i * 6, col = i % 2 ? mix(C.coralInk, C.coral, 0.15) : mix(C.coralInk, C.coral, 0.05); const x0 = side < 0 ? -5 : 375 - w + 5; o += P(`M${x0} ${40 + i * 15} h${w} v15 h${-w} Z`, col); } return o; };
+  return svg(vGrad(u, [[0, C.coral], [100, mix(C.coral, C.sun, 0.5)]]), sky(u) + ball(187, 70, 22, C.sun) + wall(-1) + wall(1) + S('M130 158 Q187 150 245 158', C.sky, 4));
+}
+function bloc(u) {
+  // De Stijl colour-blocking with one dimensional hero
+  return svg(null, fill(C.ink)
+    + P('M0 0H150V160H0Z', C.sky) + P('M150 0H270V86H150Z', C.lime) + P('M150 86H270V160H150Z', C.coral) + P('M270 0H375V160H270Z', C.pink)
+    + S('M150 0V160', C.ink, 5) + S('M270 0V160', C.ink, 5) + S('M150 86H270', C.ink, 5)
+    + place(75, 80, 0.62, G('gem')) + P(`M300 112 h40 v40 h-40 Z`, C.ink) + place(210, 44, 0.3, G('bolt')));
+}
+function broadcast(u) {
+  // a dimensional beacon on a night ridge broadcasting clean upward signal arcs + a live ping
+  const lx = 187, ly = 50;
+  const hills = P('M-5 162 L-5 126 Q100 104 200 122 Q290 136 380 116 L380 162 Z', C.sea1)
+    + P('M-5 162 L-5 144 Q120 126 240 140 Q320 148 380 138 L380 162 Z', C.nightDeep);
+  const arc = (r, w, col, o) => `<path d="M${lx - r} ${ly} A${r} ${r} 0 0 1 ${lx + r} ${ly}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-opacity="${o}"/>`;
+  const signal = arc(28, 6, C.lime, 0.9) + arc(46, 5, C.sun, 0.6) + arc(64, 4, C.sun, 0.4);
+  const ping = `<path d="M${lx - 20} ${ly} A20 20 0 0 1 ${lx + 20} ${ly}" fill="none" stroke="${C.lime}" stroke-width="3" stroke-linecap="round"><animate attributeName="d" values="M${lx - 20} ${ly} A20 20 0 0 1 ${lx + 20} ${ly};M${lx - 150} ${ly} A150 150 0 0 1 ${lx + 150} ${ly}" dur="3s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values="0.85;0" dur="3s" repeatCount="indefinite"/></path>`;
+  const tower = chunk(179, 52, 16, 76, 4, C.sun) + ball(lx, ly - 1, 8, mix(C.sun, C.white, 0.35));
+  return svg(vGrad(u, [[0, C.night1], [100, C.night2]]), sky(u) + stars(13, 26, 90, C.white, C.sky, 0.14) + signal + ping + hills + tower);
+}
+
+// ── LEGENDARY — full scenes, dual-tone, motion ─────────────────────────────
 function afterglow(u) {
-  return svg(`<defs>${glow(u, 5)}<radialGradient id="${u}a" cx="50%" cy="44%" r="62%"><stop offset="0%" stop-color="${C.white}" stop-opacity=".6"/><stop offset="30%" stop-color="${C.cyan}" stop-opacity=".45"/><stop offset="70%" stop-color="${C.cyanDim}" stop-opacity=".1"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient></defs>${bg('#06090C')}<rect width="375" height="160" fill="url(#${u}a)"/>${Array.from({ length: 26 }, (_, i) => `<line x1="0" y1="${i * 6.3}" x2="375" y2="${i * 6.3}" stroke="#000" stroke-opacity=".18"/>`).join('')}<ellipse cx="187" cy="72" rx="150" ry="120" fill="none" stroke="${C.cyan}" stroke-opacity=".45" stroke-width="1" filter="url(#${u}gl)"/><ellipse cx="187" cy="72" rx="96" ry="76" fill="none" stroke="${C.lime}" stroke-opacity=".3" stroke-width="1"/>`);
+  // sunset dunes
+  return svg(vGrad(u, [[0, C.coral], [50, C.sun], [100, C.lime]]), sky(u)
+    + ball(187, 104, 30, C.sunInk, { hi: false, lip: 0 })
+    + hill(90, 180, 42, 120, mix(C.sunInk, C.coral, 0.2)) + hill(300, 200, 54, 112, C.sunInk)
+    + P('M170 158 h34 v3 h-34 Z', mix(C.sun, C.white, 0.3)));
 }
 function aurora(u) {
-  return svg(`<defs><linearGradient id="${u}c" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="${C.cyan}" stop-opacity="0"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity=".6"/></linearGradient><linearGradient id="${u}l" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="${C.lime}" stop-opacity="0"/><stop offset="100%" stop-color="${C.lime}" stop-opacity=".55"/></linearGradient><filter id="${u}b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter></defs>${bg('#06090B')}${stars(u, 40, 7, 0, 90)}<g filter="url(#${u}b)"><path d="M30 160 C60 70 70 60 90 20 L140 20 C120 70 110 90 95 160 Z" fill="url(#${u}l)"/><path d="M150 160 C180 60 185 70 210 25 L255 25 C235 80 225 95 215 160 Z" fill="url(#${u}c)"/><path d="M270 160 C295 80 300 70 320 30 L360 30 C345 85 335 100 330 160 Z" fill="url(#${u}l)"/></g>`);
+  const band = (d, id) => `<path d="${d}" fill="url(#${id})"/>`;
+  const defs = vGrad(u, [[0, C.nightDeep], [100, C.night1]])
+    + `<linearGradient id="${u}l" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="${C.lime}" stop-opacity="0"/><stop offset="100%" stop-color="${C.lime}" stop-opacity="0.85"/></linearGradient>`
+    + `<linearGradient id="${u}c" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="${C.sky}" stop-opacity="0"/><stop offset="100%" stop-color="${C.sky}" stop-opacity="0.8"/></linearGradient>`;
+  const curtains = `<g>${band(`M20 150 C50 70 60 56 84 12 L120 12 C104 64 96 86 92 150 Z`, u + 'l')}${band('M150 150 C176 56 184 66 206 16 L246 16 C226 70 220 92 214 150 Z', u + 'c')}${band('M268 150 C292 70 300 60 320 20 L356 20 C342 78 334 96 330 150 Z', u + 'l')}<animateTransform attributeName="transform" type="translate" values="0 0;12 0;0 0" dur="6s" repeatCount="indefinite"/></g>`;
+  return svg(defs, sky(u) + stars(7, 30, 90, C.white, C.sky, 0.1) + curtains
+    + peak(70, 96, 80, 160, C.nightDeep, '#040a12', null) + peak(240, 86, 96, 160, '#081424', '#04080f', null));
 }
 function nebula(u) {
-  return svg(`<defs>${glow(u, 5)}<radialGradient id="${u}n" cx="64%" cy="40%" r="56%"><stop offset="0%" stop-color="${C.white}" stop-opacity=".5"/><stop offset="35%" stop-color="${C.cyan}" stop-opacity=".4"/><stop offset="70%" stop-color="${C.cyanDim}" stop-opacity=".08"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient></defs>${bg('#05070A')}<rect width="375" height="160" fill="url(#${u}n)"/>${stars(u, 70, 11, 0.3)}<circle cx="240" cy="64" r="5" fill="#fff" filter="url(#${u}gl)"/>`);
+  // a ringed planet in deep space, with a small moon.
+  const ring = (i) => `<ellipse cx="236" cy="78" rx="${44 + i * 20}" ry="${14 + i * 7}" fill="none" stroke="${i === 2 ? C.pink : C.lime}" stroke-opacity="${(0.9 - i * 0.16).toFixed(2)}" stroke-width="${(3 - i * 0.4).toFixed(1)}" transform="rotate(-20 236 78)"/>`;
+  // back halves behind the planet, front halves over it → the ring wraps the globe
+  const backRings = [1, 2, 3].map(ring).join('');
+  return svg(vGrad(u, [[0, '#0A1428'], [100, C.nightDeep]]), sky(u) + stars(11, 64, 160, C.white, C.sun, 0.28)
+    + backRings + ball(236, 78, 30, C.sky)
+    + `<clipPath id="${u}cp"><rect x="0" y="78" width="375" height="90"/></clipPath><g clip-path="url(#${u}cp)">${backRings}</g>`
+    + ball(96, 50, 10, C.coral));
 }
 function meridian(u) {
-  // A bright horizon with a sun-bloom above it and soft vertical light shafts
-  // rising from it, mirrored faintly below. Natural, no diagonal gradients.
-  let shafts = ''; [90, 150, 200, 255, 300].forEach((x, i) => { shafts += `<rect x="${x}" y="${20 + (i % 2) * 8}" width="${3 + (i % 3)}" height="${58 - (i % 2) * 10}" fill="url(#${u}sh)" opacity="${0.5 - (i % 3) * 0.1}"/>`; });
-  return svg(`<defs>${glow(u, 5)}<radialGradient id="${u}s" cx="50%" cy="52%" r="46%"><stop offset="0%" stop-color="${C.white}" stop-opacity=".7"/><stop offset="35%" stop-color="${C.cyan}" stop-opacity=".4"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient><linearGradient id="${u}sh" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="${C.cyan}" stop-opacity=".5"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></linearGradient></defs>${bg('#06090C')}<rect width="375" height="160" fill="url(#${u}s)"/>${shafts}<line x1="0" y1="92" x2="375" y2="92" stroke="${C.white}" stroke-opacity=".85" stroke-width="1.6" filter="url(#${u}gl)"/><line x1="40" y1="92" x2="335" y2="92" stroke="${C.lime}" stroke-opacity=".5" stroke-width="1"/><line x1="70" y1="112" x2="305" y2="112" stroke="${C.cyan}" stroke-opacity=".2" stroke-width="1"/><line x1="110" y1="128" x2="265" y2="128" stroke="${C.cyan}" stroke-opacity=".1" stroke-width="1"/>`);
+  let shaft = ''; [70, 120, 165, 210, 260, 305].forEach((x, i) => { shaft += chunk(x, 24 + (i % 2) * 8, 7, 54 - (i % 2) * 12, 3.5, C.lime); });
+  return svg(vGrad(u, [[0, mix(C.sky, C.white, 0.25)], [100, C.sky]]), sky(u) + shaft + ball(187, 96, 38, C.sun)
+    + S('M0 96 H375', C.skyInk, 3) + S('M30 112 H345', C.skyInk, 2, 0.3) + hill(187, 240, 30, 128, C.lime));
 }
-// ── MYTHIC ─────────────────────────────────────────────────────────────────
+function monolith(u) {
+  let st = stars(41, 28, 70, C.white, C.sky, 0.1);
+  const shadow = P('M187 150 L225 150 L300 160 L150 160 Z', '#040a12');
+  return svg(vGrad(u, [[0, C.night1], [60, C.nightDeep], [100, '#02060d']]), sky(u) + st + S('M0 150 H375', C.sky, 1.4, 0.4) + shadow + chunk(169, 28, 38, 122, 3, C.lime, { lip: 0 }));
+}
+function solstice(u) {
+  let rays = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; rays += S(`M187 150 L${(187 + Math.cos(a) * 320).toFixed(0)} ${(150 + Math.sin(a) * 320).toFixed(0)}`, C.sunInk, i % 2 ? 3 : 1.4, i % 2 ? 0.28 : 0.12); }
+  return svg(null, fill(C.sun) + rays + hill(90, 160, 36, 150, C.coral) + hill(300, 170, 44, 142, mix(C.coral, C.sunInk, 0.3)) + place(187, 96, 0.92, G('sun')));
+}
+
+// ── MYTHIC — animated five-colour showpieces ───────────────────────────────
 function eclipse(u) {
-  return svg(`<defs><radialGradient id="${u}cor" cx="50%" cy="50%" r="50%"><stop offset="54%" stop-color="${C.cyan}" stop-opacity="0"/><stop offset="70%" stop-color="${C.white}" stop-opacity=".95"/><stop offset="80%" stop-color="${C.lime}" stop-opacity=".55"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient><radialGradient id="${u}amb" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="${C.cyanDim}" stop-opacity=".28"/><stop offset="100%" stop-opacity="0"/></radialGradient></defs>${bg('#04070A')}<rect width="375" height="160" fill="url(#${u}amb)"/>${stars(u, 55, 23, 0.4)}<circle cx="187" cy="80" r="120" fill="url(#${u}cor)"><animate attributeName="r" values="115;125;115" dur="4s" repeatCount="indefinite"/></circle><circle cx="187" cy="80" r="47" fill="#04070A"/><circle cx="187" cy="80" r="47" fill="none" stroke="${C.white}" stroke-width="1.5" stroke-opacity=".95"/>`);
+  const defs = vGrad(u, [[0, '#0A1428'], [100, C.nightDeep]])
+    + `<radialGradient id="${u}c" cx="50%" cy="50%" r="50%"><stop offset="54%" stop-color="${C.sun}" stop-opacity="0"/><stop offset="66%" stop-color="${C.sun}" stop-opacity="0.95"/><stop offset="80%" stop-color="${C.lime}" stop-opacity="0.5"/><stop offset="100%" stop-color="${C.lime}" stop-opacity="0"/></radialGradient>`;
+  return svg(defs, sky(u) + stars(23, 54, 160, C.white, C.sky, 0.3)
+    + `<circle cx="187" cy="74" r="104" fill="url(#${u}c)"><animate attributeName="r" values="98;112;98" dur="4s" repeatCount="indefinite"/></circle>`
+    + P(circle(187, 74, 44), C.nightDeep) + `<circle cx="187" cy="74" r="44" fill="none" stroke="${C.sun}" stroke-width="2"/>`
+    + peak(90, 120, 90, 160, '#060f1c', '#040a12', null) + peak(260, 110, 100, 160, '#081424', '#04080f', null));
 }
 function warpgate(u) {
-  // Concentric portal rings receding to a bright core, slow pull inward.
-  let rings = ''; for (let i = 7; i >= 1; i--) { const rr = i * 23; rings += `<circle cx="187" cy="80" r="${rr}" fill="none" stroke="${i <= 2 ? C.lime : C.cyan}" stroke-opacity="${0.2 + (8 - i) * 0.08}" stroke-width="${0.8 + (8 - i) * 0.25}"/>`; }
-  return svg(`<defs>${glow(u, 5)}<radialGradient id="${u}w" cx="50%" cy="50%" r="52%"><stop offset="0%" stop-color="${C.white}" stop-opacity=".9"/><stop offset="30%" stop-color="${C.cyan}" stop-opacity=".3"/><stop offset="100%" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient></defs>${bg('#04070A')}${stars(u, 40, 31, 0.3)}<rect width="375" height="160" fill="url(#${u}w)"/><g>${rings}<animateTransform attributeName="transform" type="scale" additive="sum" values="1;1.04;1" dur="5s" repeatCount="indefinite"/></g><circle cx="187" cy="80" r="9" fill="${C.white}" filter="url(#${u}gl)"/>`);
+  let rings = ''; for (let i = 8; i >= 1; i--) rings += `<circle cx="0" cy="0" r="${i * 20}" fill="none" stroke="${FIVE[i % 5]}" stroke-opacity="${(0.3 + (9 - i) * 0.07).toFixed(2)}" stroke-width="${(1 + (9 - i) * 0.28).toFixed(1)}"/>`;
+  return svg(vGrad(u, [[0, '#0A1428'], [100, C.nightDeep]]), sky(u) + stars(31, 40, 160, C.white, C.sky, 0.3)
+    + `<g transform="translate(187 80)"><g>${rings}<animateTransform attributeName="transform" type="scale" values="1;1.07;1" dur="5s" repeatCount="indefinite"/></g></g>`
+    + ball(187, 80, 9, C.white, { hi: false, lip: 0 }));
 }
-// ── NEW (Nov 2026 rotation drop) — flat line + colour, no glow ────────────
-function chevron() {
-  let c = ''; for (let i = 0; i < 9; i++) { const x = -40 + i * 52; c += `<path d="M${x} 160 L${x + 40} 80 L${x} 0" fill="none" stroke="${i % 4 === 1 ? C.lime : C.cyan}" stroke-opacity="${i % 4 === 1 ? 0.7 : 0.22}" stroke-width="${i % 4 === 1 ? 3 : 1.6}" stroke-linejoin="round"/>`; }
-  return svg(`${bg('#070B0D')}${c}`);
+function singularity(u) {
+  let disk = ''; for (let i = 1; i <= 7; i++) disk += `<ellipse cx="0" cy="0" rx="${i * 22}" ry="${i * 7.5}" fill="none" stroke="${FIVE[i % 5]}" stroke-opacity="${(0.9 - i * 0.07).toFixed(2)}" stroke-width="${i === 2 ? 3 : 1.6}"/>`;
+  return svg(vGrad(u, [[0, '#0A1428'], [100, C.nightDeep]]), sky(u) + stars(43, 50, 160, C.white, C.sky, 0.25)
+    + `<g transform="translate(187 80) rotate(-16)">${disk}<animateTransform attributeName="transform" type="rotate" values="0 0 0;360 0 0" dur="26s" repeatCount="indefinite" additive="sum"/></g>`
+    + ball(187, 80, 20, C.ink, { hi: false, lip: 0 }) + `<circle cx="187" cy="80" r="20" fill="none" stroke="${C.white}" stroke-width="2"/>`);
 }
-function skyline() {
-  const h = [40, 72, 56, 98, 64, 120, 84, 58, 104, 70, 90, 48, 80, 62];
-  const b = h.map((v, i) => `<rect x="${i * 27}" y="${160 - v}" width="22" height="${v}" fill="${i === 5 ? C.cyan : '#141A1D'}" fill-opacity="${i === 5 ? 0.85 : 1}"/>${i === 5 ? '' : `<rect x="${i * 27 + 4}" y="${168 - v}" width="4" height="4" fill="${C.cyan}" fill-opacity=".35"/>`}`).join('');
-  return svg(`${bg('#06090B')}<line x1="0" y1="159" x2="375" y2="159" stroke="${C.cyan}" stroke-opacity=".4"/>${b}`);
-}
-function summit() {
-  const ridge = (y, op, col) => `<path d="M0 ${y + 40} L70 ${y} L120 ${y + 26} L190 ${y - 24} L250 ${y + 18} L300 ${y - 6} L375 ${y + 30}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="2" stroke-linejoin="round"/>`;
-  return svg(`${bg('#06090C')}${ridge(110, .2, C.cyan)}${ridge(86, .35, C.cyan)}${ridge(62, .9, C.lime)}<path d="M190 38 L196 50 L184 50 Z" fill="${C.lime}"/>`);
-}
-function tidal() {
-  let w = ''; for (let r = 0; r < 7; r++) { for (let i = 0; i < 26; i++) { const x = i * 15 + (r % 2) * 7, y = 26 + r * 19 + Math.sin(i / 2.2 + r) * 6; w += `<rect x="${x}" y="${y.toFixed(1)}" width="3" height="3" fill="${r === 3 ? C.lime : C.cyan}" fill-opacity="${r === 3 ? 0.9 : 0.18 + r * 0.05}"/>`; } }
-  return svg(`${bg('#06090C')}${w}`);
-}
-function monolith() {
-  let bars = ''; for (let i = 0; i < 15; i++) { const x = 12 + i * 24; bars += `<rect x="${x}" y="20" width="${i === 7 ? 18 : 4}" height="120" fill="${i === 7 ? C.lime : C.cyan}" fill-opacity="${i === 7 ? 0.95 : 0.14}"/>`; }
-  return svg(`${bg('#050708')}${bars}<rect x="0" y="140" width="375" height="1.5" fill="${C.cyan}" fill-opacity=".5"/>`);
-}
-function solstice() {
-  let r = ''; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, x2 = 187 + Math.cos(a) * 300, y2 = 150 + Math.sin(a) * 300; r += `<line x1="187" y1="150" x2="${x2.toFixed(0)}" y2="${y2.toFixed(0)}" stroke="${i % 3 === 0 ? C.lime : C.cyan}" stroke-opacity="${i % 3 === 0 ? 0.5 : 0.16}" stroke-width="${i % 3 === 0 ? 2 : 1}"/>`; }
-  return svg(`${bg('#06090B')}${r}<path d="M127 150 A60 60 0 0 1 247 150 Z" fill="${C.lime}"/><path d="M147 150 A40 40 0 0 1 227 150 Z" fill="#06090B"/>`);
-}
-function singularity() {
-  let rings = ''; for (let i = 1; i <= 9; i++) { rings += `<ellipse cx="187" cy="80" rx="${i * 26}" ry="${i * 9}" fill="none" stroke="${i === 3 ? C.lime : C.cyan}" stroke-opacity="${i === 3 ? 0.9 : 0.5 - i * 0.04}" stroke-width="${i === 3 ? 2.4 : 1.2}" transform="rotate(-12 187 80)"/>`; }
-  return svg(`${bg('#040607')}${stars('s', 50, 41, 0.25)}${rings}<circle cx="187" cy="80" r="22" fill="#040607" stroke="${C.white}" stroke-width="2"/>`);
-}
-// ── EPIC (Shop v3, Nov 2026) — flat, structural, a step up from rare ─────
-function halftone() {
-  // A dot field that swells left→right, with one lime column breaking it.
-  let d = '';
-  for (let cx = 0; cx < 26; cx++) {
-    for (let cy = 0; cy < 12; cy++) {
-      const x = 8 + cx * 14.4 + (cy % 2) * 7.2, y = 8 + cy * 13.4;
-      const t = Math.pow(x / 375, 1.6) * (0.75 + 0.25 * Math.sin(cy / 1.7 + cx / 4));
-      const r = Math.max(0.4, t * 5.6);
-      const lime = cx === 18;
-      d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="${lime ? C.lime : C.cyan}" fill-opacity="${lime ? 0.95 : (0.25 + t * 0.6).toFixed(2)}"/>`;
-    }
-  }
-  return svg(`${bg('#06090B')}${d}`);
-}
-function strata() {
-  // Stacked rock-layer curves; the eighth stratum is the lime vein.
-  const line = (y, a, p, k) => { let d = `M0 ${y}`; for (let x = 0; x <= 375; x += 9) d += ` L${x} ${(y + Math.sin(x / k + p) * a + Math.sin(x / 23 + p * 2) * a * 0.25).toFixed(1)}`; return d; };
-  let l = '';
-  for (let i = 0; i < 12; i++) {
-    const vein = i === 7;
-    l += `<path d="${line(14 + i * 12.5, 4 + i * 0.7, i * 0.45, 64 - i * 1.5)}" fill="none" stroke="${vein ? C.lime : C.cyan}" stroke-opacity="${vein ? 0.95 : (0.1 + i * 0.045).toFixed(2)}" stroke-width="${vein ? 2.6 : 1.3}" stroke-linejoin="round"/>`;
-  }
-  return svg(`${bg('#05080A')}${l}`);
-}
-function bloc() {
-  // Brutalist colour blocks: tonal slabs, one solid cyan bar, one lime square.
-  return svg(`${bg('#06090B')}`
-    + `<rect x="0" y="0" width="138" height="160" fill="${C.cyan}" fill-opacity=".07"/>`
-    + `<rect x="138" y="62" width="124" height="98" fill="${C.cyan}" fill-opacity=".15"/>`
-    + `<rect x="262" y="0" width="113" height="94" fill="${C.lime}" fill-opacity=".09"/>`
-    + `<rect x="138" y="52" width="124" height="10" fill="${C.cyan}"/>`
-    + `<rect x="300" y="110" width="30" height="30" fill="${C.lime}"/>`
-    + `<rect x="30" y="118" width="70" height="2" fill="${C.cyan}" fill-opacity=".5"/>`
-    + `<rect x="30" y="126" width="44" height="2" fill="${C.cyan}" fill-opacity=".3"/>`
-    + `<line x1="138" y1="0" x2="138" y2="160" stroke="${C.cyan}" stroke-opacity=".35"/>`
-    + `<line x1="262" y1="0" x2="262" y2="160" stroke="${C.cyan}" stroke-opacity=".35"/>`);
-}
-function broadcast() {
-  // Signal arcs radiating from a mast in the corner; every fourth arc is lime.
-  let a = '';
-  for (let i = 1; i <= 13; i++) {
-    const r = 20 + i * 26, lime = i % 4 === 0;
-    a += `<circle cx="56" cy="168" r="${r}" fill="none" stroke="${lime ? C.lime : C.cyan}" stroke-opacity="${lime ? 0.8 : Math.max(0.08, 0.5 - i * 0.032).toFixed(2)}" stroke-width="${lime ? 2.2 : 1.2}" stroke-dasharray="${i % 2 ? 'none' : '3 6'}"/>`;
-  }
-  return svg(`${bg('#05080A')}${a}<path d="M56 168 L56 104 M46 120 L56 104 L66 120" fill="none" stroke="${C.white}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="56" cy="100" r="4" fill="${C.lime}"/>`);
-}
+
 function defaultArt(u) {
-  return svg(`<defs>${bloom(u, 50, 40, C.cyan, .12)}</defs>${bg('#070B0D')}<rect width="375" height="160" fill="url(#${u}bl)"/><text x="340" y="150" fill="${C.cyan}" fill-opacity=".1" font-size="11" font-weight="700" letter-spacing="3" text-anchor="end" font-family="inherit">PHASE</text>`);
+  return svg(vGrad(u, [[0, mix(C.sky, C.white, 0.2)], [100, C.sky]]), sky(u) + `<text x="340" y="150" fill="${C.skyInk}" fill-opacity="0.18" font-size="12" font-weight="800" letter-spacing="3" text-anchor="end" font-family="inherit">PHASE</text>`);
 }
 
 // Art keyed by the real shop_items banner keys (+ old internal aliases).
@@ -201,16 +286,14 @@ const ART = {
   banner_deep_ocean: current,
   banner_midnight: topo,
   banner_void_fracture: fracture,
-  banner_enchanted_forest: (u) => frequency(u, C.lime),
+  banner_enchanted_forest: frequency,
   banner_sunset_blaze: ember,
   banner_crimson_tide: afterglow,
   banner_northern_lights: aurora,
   banner_galaxy: nebula,
   banner_void_walker: eclipse,
-  // new showpieces (Oct 2026)
   banner_meridian: meridian,
   banner_warpgate: warpgate,
-  // rotation drop (Nov 2026)
   banner_chevron: chevron,
   banner_skyline: skyline,
   banner_summit: summit,
@@ -232,8 +315,8 @@ const ART = {
   default: defaultArt,
 };
 
-// Display metadata — used by any surface that wants a human name/rarity without
-// a DB round-trip. The DB remains the source of truth for price/ownership.
+// Display metadata — human name/rarity without a DB round-trip. The DB remains
+// the source of truth for price/ownership.
 export const BANNER_META = [
   { key: 'banner_grid', name: 'Grid', rarity: 'common' },
   { key: 'banner_circuit', name: 'Circuit', rarity: 'common' },
@@ -262,13 +345,13 @@ export const BANNER_META = [
   { key: 'banner_signal', name: 'Broadcast', rarity: 'epic' },
 ];
 
-// Render helper — resolve by key, fall back to the neutral default. Fills its
-// parent (the caller sizes the box); no absolute positioning so it works in a
-// flex tile and inside an absolute-inset stage alike.
+// Render helper — resolve by key, fall back to the neutral default. Every
+// gradient/mask id (incl. the § ids inside reused Chunk art) is made unique to
+// this instance so multiple banners on one screen never collide.
 export function PhaseBanner({ bannerKey }) {
   const raw = useId();
   const uid = 'b' + raw.replace(/:/g, '');
   const gen = Object.prototype.hasOwnProperty.call(ART, bannerKey) ? ART[bannerKey] : ART.default;
-  const html = useMemo(() => gen(uid), [gen, uid]);
+  const html = useMemo(() => uniq(gen(uid), uid), [gen, uid]);
   return <div style={{ width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: html }} />;
 }

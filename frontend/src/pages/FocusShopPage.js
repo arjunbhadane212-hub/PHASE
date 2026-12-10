@@ -46,17 +46,33 @@ function Price({ value, gems, busy, onClick, label, testId, dark }) {
   );
 }
 
-// A tiny "timer screen" mock — reads instantly as what you're buying.
+// A tiny "timer screen" mock — reads instantly as what you're buying. Shows the
+// real in-session visual: a big, BOLD progress ring with the countdown inside it
+// (same thick-ring language as the live timer), tinted by the aura.
 function ScreenMock({ aura, size = 'md' }) {
   const big = size === 'lg';
+  const D = big ? 148 : 92;              // ring diameter in px
+  const sw = big ? 13 : 9;              // bold stroke weight
+  const CIRC = 2 * Math.PI * 42;        // circumference at r=42 (viewBox units)
+  const prog = 0.72;                    // a settled-looking partial sweep
+  // 'glow' auras (near-black screens) keep their signature accent on the ring —
+  // gold Ember, pink Night Bloom — so the preview sells the colour. 'wash' auras
+  // use ink, exactly like the live timer ring.
+  const ringColor = aura.style === 'glow' ? aura.accent : aura.ink;
   return (
-    <div className={`relative w-full overflow-hidden flex flex-col items-center justify-center ${big ? 'rounded-[22px] h-44' : 'rounded-[18px] h-28'}`}
+    <div className={`relative w-full overflow-hidden flex items-center justify-center ${big ? 'rounded-[22px] h-44' : 'rounded-[18px] h-28'}`}
       style={{ background: aura.bg, boxShadow: `inset 0 0 0 1px ${hexA(aura.ink, 0.12)}` }}>
-      {aura.style === 'glow' && (
-        <span className="absolute rounded-full" style={{ width: big ? 120 : 76, height: big ? 120 : 76, boxShadow: `inset 0 0 0 ${big ? 5 : 3}px ${hexA(aura.accent, 0.75)}` }} />
-      )}
-      <span className="relative font-display tabular-nums" style={{ color: aura.ink, fontSize: big ? 46 : 28, lineHeight: 1 }}>25:00</span>
-      <span className="relative text-[12px] font-bold mt-1" style={{ color: aura.muted }}>Deep work</span>
+      <div className="relative flex items-center justify-center" style={{ width: D, height: D }}>
+        <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full" style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx="50" cy="50" r="42" fill="none" stroke={aura.track} strokeWidth={sw} />
+          <circle cx="50" cy="50" r="42" fill="none" stroke={ringColor} strokeWidth={sw} strokeLinecap="round"
+            strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - prog)} />
+        </svg>
+        <div className="relative flex flex-col items-center">
+          <span className="font-display tabular-nums leading-none" style={{ color: aura.ink, fontSize: big ? 34 : 21 }}>25:00</span>
+          <span className="font-bold mt-0.5" style={{ color: aura.muted, fontSize: big ? 12 : 10 }}>Deep work</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -188,7 +204,7 @@ export default function FocusShopPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-32 md:pb-10" data-testid="focus-shop-page">
-      <div className="mb-2"><BackButton onClick={() => (view === "home" ? navigate("/dashboard") : go("home"))} label="Back" testId="focus-shop-back-home" variant="ghost" className="-ml-2" /></div>
+      <div className="mb-2"><BackButton onClick={() => { if (view !== "home") return go("home"); if (typeof window !== 'undefined' && window.history.length > 1) return navigate(-1); return navigate("/dashboard"); }} label="Back" testId="focus-shop-back-home" variant="ghost" className="-ml-2" /></div>
       {/* Header */}
       <div className="flex items-center justify-between gap-3 mb-5">
         <div>

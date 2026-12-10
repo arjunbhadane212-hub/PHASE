@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FlameIcon, GemIcon } from '../icons';
 import { soundEngine } from '../../utils/SoundEngine';
+import FullscreenPortal from '../FullscreenPortal';
 
 // The "streak extended" moment — the single most important screen in a
 // streak app (Duolingo's whole retention loop hangs off it). Fires on the
@@ -31,6 +32,7 @@ export default function StreakCelebration({ before = 0, after = 1, milestone = n
     : (after === 1 ? 'The first day is the hardest one. Done.' : 'Another day kept. Quietly, it adds up.');
 
   return (
+    <FullscreenPortal>
     <motion.div className="screen-fit z-[9998] bg-[#D4F36B]"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="streak-celebration">
       <div className="screen-fit-inner text-center">
@@ -71,5 +73,6 @@ export default function StreakCelebration({ before = 0, after = 1, milestone = n
       </button>
       </div>
     </motion.div>
+    </FullscreenPortal>
   );
 }

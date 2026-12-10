@@ -11,13 +11,21 @@ import { PhaseBanner, BANNER_META } from '../banners/PhaseBanners';
 import MotionRing from '../profile/MotionRing';
 import { ShopItemIcon } from '../ShopIcons';
 
-// Reveal tiers (shop_items.rarity). ink = readable text colour ON the tier colour.
+// Reveal tiers (shop_items.rarity). `color` = the solid field + the accent used
+// for borders/labels; `ink` = readable text ON that field. The ladder escalates
+// by BRIGHTNESS and ceremony: quiet dark → Sky → gold Sun → a blinding white
+// inverse with a five-colour starburst (the mythic showpiece). No purple — the
+// old mythic was #141416 field + #231D3A purple ink, which was both unreadable
+// AND a palette violation.
 export const TIER = {
-  common:    { key: 'common',    color: '#9BA09C', ink: '#20242A', label: 'COMMON',    level: 0 },
-  rare:      { key: 'rare',      color: '#D4F36B', ink: '#2B3A06', label: 'RARE',      level: 1 },
-  legendary: { key: 'legendary', color: '#D4F36B', ink: '#2B3A06', label: 'LEGENDARY', level: 2 },
-  mythic:    { key: 'mythic',    color: '#141416', ink: '#231D3A', label: 'MYTHIC',    level: 3 },
+  common:    { key: 'common',    color: '#9BA09C', ink: '#1C2024', label: 'COMMON',    level: 0 },
+  rare:      { key: 'rare',      color: '#9DD3F7', ink: '#0B2E45', label: 'RARE',      level: 1 },
+  legendary: { key: 'legendary', color: '#FFD25E', ink: '#4A3500', label: 'LEGENDARY', level: 2 },
+  mythic:    { key: 'mythic',    color: '#F8FCE8', ink: '#141416', label: 'MYTHIC',    level: 3 },
 };
+
+// The five-colour Phase signature — the mythic reveal's starburst + confetti.
+export const FIVE_PHASE = ['#D4F36B', '#FFD25E', '#FF9F82', '#F6B3CE', '#9DD3F7'];
 export const tierOf = (t) => TIER[t] || TIER.common;
 
 export function kindOf(item) {

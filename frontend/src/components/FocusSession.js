@@ -8,6 +8,7 @@ import { drainTitleUnlocks } from './profile/TitleUnlockToast';
 import { useAuth } from '../contexts/AuthContext';
 import { getAura, hexA, DEFAULT_GRACE_MS } from '../data/focusAuras';
 import { createSoundEngine, getSound } from '../data/focusSounds';
+import FullscreenPortal from './FullscreenPortal';
 
 // One line is chosen at random when a session mounts and held for the whole
 // session (see the useState(() => ...) below — random-once, not per-tick).
@@ -295,6 +296,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
     if (habit.current_streak != null) stats.push({ value: habit.current_streak, label: 'Streak' });
 
     return (
+      <FullscreenPortal>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -371,6 +373,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
         </motion.button>
         </div>
       </motion.div>
+      </FullscreenPortal>
     );
   }
 
@@ -555,6 +558,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
   }
 
   return (
+    <FullscreenPortal>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -690,6 +694,7 @@ export default function FocusSession({ habit, duration, onComplete, onAbandon })
         )}
       </AnimatePresence>
     </motion.div>
+    </FullscreenPortal>
   );
 }
 

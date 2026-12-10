@@ -19,6 +19,7 @@ import { shouldShowPrimer } from '../lib/push';
 import StreakCard from '../components/StreakCard';
 import XpPopAnimation from '../components/XpPopAnimation';
 import FocusSession from '../components/FocusSession';
+import FullscreenPortal from '../components/FullscreenPortal';
 import { supabase } from '../lib/supabaseClient';
 import { toast } from 'sonner';
 import { drainTitleUnlocks } from '../components/profile/TitleUnlockToast';
@@ -1204,6 +1205,7 @@ function LevelUpCelebration({ data, onDismiss }) {
   const SOFT = '#2B3A06'; // deep olive for secondary text on lime
 
   return (
+    <FullscreenPortal>
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
@@ -1292,5 +1294,6 @@ function LevelUpCelebration({ data, onDismiss }) {
       </div>
       </div>
     </motion.div>
+    </FullscreenPortal>
   );
 }

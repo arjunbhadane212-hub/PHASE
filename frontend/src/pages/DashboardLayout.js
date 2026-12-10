@@ -99,12 +99,15 @@ export default function DashboardLayout() {
     let t;
     const onSwitch = (e) => {
       setModeFlash(e.detail);
+      // UI v3: a mode switch always lands you on Home — the two modes have
+      // different nav sets, so staying on a mode-specific page would strand you.
+      navigate('/dashboard');
       clearTimeout(t);
       t = setTimeout(() => setModeFlash(null), 1300);
     };
     window.addEventListener('phase:mode-switched', onSwitch);
     return () => { window.removeEventListener('phase:mode-switched', onSwitch); clearTimeout(t); };
-  }, []);
+  }, [navigate]);
 
   // UI v3: slide pages left/right in nav order, so a tab to the right glides in from the right.
   const outlet = useOutlet();

@@ -182,7 +182,7 @@ export default function ShopView({
     <div className="max-w-3xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-32 md:pb-10" data-testid="shop-page">
       {/* ── Back: section → shop home → app home ── */}
       <div className="mb-2">
-        <BackButton onClick={() => (active === 'today' ? navigate('/dashboard') : jump('today'))} variant="ghost" className="-ml-2" testId="shop-back-home" />
+        <BackButton onClick={() => { if (active !== 'today') return jump('today'); if (typeof window !== 'undefined' && window.history.length > 1) return navigate(-1); return navigate('/dashboard'); }} variant="ghost" className="-ml-2" testId="shop-back-home" />
       </div>
 
       {/* ── Hero ── */}

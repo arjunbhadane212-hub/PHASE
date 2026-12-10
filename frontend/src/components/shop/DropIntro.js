@@ -10,6 +10,7 @@ import { Letterbox, Shutters, useShake } from '../boxopen/fx';
 import { soundEngine } from '../../utils/SoundEngine';
 import { RARITY, RARITY_ORDER, rarityOf } from './shopModel';
 import { MONO, usePrefersCalm } from './ShopPieces';
+import FullscreenPortal from '../FullscreenPortal';
 
 export default function DropIntro({ dropNumber, tiers = {}, count = 0, vaultItem = null, vaultIsNew = false, onDone }) {
   const calm = usePrefersCalm();
@@ -51,6 +52,7 @@ export default function DropIntro({ dropNumber, tiers = {}, count = 0, vaultItem
   const num = dropNumber != null ? `#${String(dropNumber).padStart(3, '0')}` : 'NEW';
 
   return (
+    <FullscreenPortal>
     <motion.div className="fixed inset-0 z-[120] overflow-hidden select-none" onClick={exit} role="dialog" aria-label={`Drop ${num}`}
       data-testid="drop-intro">
       <motion.div className="absolute inset-0 bg-[color:var(--gm-bg)]" animate={{ opacity: step >= 10 ? 0 : 1 }} transition={{ duration: 0.2, delay: 0.25 }} />
@@ -95,5 +97,6 @@ export default function DropIntro({ dropNumber, tiers = {}, count = 0, vaultItem
       {step >= 10 && <Shutters color="var(--gm-bg)" n={7} closed={false} ms={0.32} z={130} />}
       <p className={`${MONO} absolute bottom-6 inset-x-0 text-center text-[11px] text-[color:var(--gm-muted)] opacity-60`}>Tap to skip</p>
     </motion.div>
+    </FullscreenPortal>
   );
 }

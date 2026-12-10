@@ -16,8 +16,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Gem } from '../icons';
 import { soundEngine } from '../../utils/SoundEngine';
-import { Hero, tierOf, kindOf, displayName, KIND_LABEL } from './Hero';
-import { Marquee, SpeedLines, Confetti, useShake } from './fx';
+import { Hero, tierOf, kindOf, displayName, KIND_LABEL, FIVE_PHASE } from './Hero';
+import { Confetti, RayBurst, useShake } from './fx';
 
 const FONT_DISPLAY = "'Bricolage Grotesque', sans-serif";
 const FONT_MONO = "'Bricolage Grotesque', sans-serif";
@@ -109,30 +109,28 @@ export default function Walkout({ item, onDone, calm, index = 0, total = 1 }) {
         transition={{ duration: 0.3, ease: [0.7, 0, 0.3, 1] }}
       />
 
-      {/* GIANT outline-only rarity word sliding across + the underline bar */}
+      {/* Clean backdrop: a centred starburst that turns slowly behind the item.
+          (The old scrolling, self-overlapping giant rarity word + crossing bars
+          read as random noise — removed. The pill below already names the tier.)
+          Subtle tier-ink rays for rare/legendary, the full five-colour Phase
+          show for mythic. */}
       {ceremony && field && !leaving && (
-        <>
-          <Marquee text={T.label} color={alpha(T.ink, 0.5)} rows={3} outline strokeW={2} z={2} />
-          <motion.div
-            className="absolute left-0"
-            style={{ top: '58%', height: mythic ? 14 : 10, background: T.ink, zIndex: 3, transformOrigin: '0% 50%' }}
-            initial={{ scaleX: 0, width: '100%' }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.4, ease: [0.7, 0, 0.3, 1], delay: 0.08 }}
-          />
-          <motion.div
-            className="absolute left-0"
-            style={{ top: 'calc(58% + 20px)', height: 3, background: alpha(T.ink, 0.45), zIndex: 3, transformOrigin: '0% 50%' }}
-            initial={{ scaleX: 0, width: '100%' }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.5, ease: [0.7, 0, 0.3, 1], delay: 0.16 }}
-          />
-        </>
+        <RayBurst
+          colors={mythic ? FIVE_PHASE : [T.ink]}
+          count={mythic ? 24 : 18}
+          opacity={mythic ? 0.8 : 0.18}
+          width={mythic ? 30 : 24}
+          z={2}
+        />
       )}
-
-      {/* wind streaks + mythic confetti as the item lands */}
-      {ceremony && hero && <SpeedLines color={alpha(T.ink, 0.5)} count={mythic ? 16 : 11} z={4} />}
-      {mythic && hero && <Confetti colors={[T.ink, '#0E1012', alpha(T.ink, 0.6)]} count={26} delay={0.04} z={5} />}
+      {T.level >= 2 && hero && (
+        <Confetti
+          colors={mythic ? FIVE_PHASE : [T.ink, alpha(T.ink, 0.6)]}
+          count={mythic ? 34 : 22}
+          delay={0.04}
+          z={8}
+        />
+      )}
 
       {/* stage */}
       <motion.div

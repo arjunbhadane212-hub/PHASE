@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { BellIcon } from '../icons';
 import { enablePush, dismissPrimer, pushSupport } from '../../lib/push';
+import FullscreenPortal from '../FullscreenPortal';
 
 // Soft ask before the browser's permission prompt (asked right after a win,
 // the way Duolingo asks after the first lesson). A "Not now" here costs
@@ -29,6 +30,7 @@ export default function PushPrimer({ streak = 0, onClose }) {
   const later = () => { dismissPrimer(); onClose(); };
 
   return (
+    <FullscreenPortal>
     <motion.div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/60" onClick={later} />
       <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} role="dialog" aria-modal="true"
@@ -54,5 +56,6 @@ export default function PushPrimer({ streak = 0, onClose }) {
         </div>
       </motion.div>
     </motion.div>
+    </FullscreenPortal>
   );
 }
