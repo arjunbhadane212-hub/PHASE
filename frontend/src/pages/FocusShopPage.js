@@ -211,7 +211,7 @@ export default function FocusShopPage() {
           <h1 className="font-display text-[32px] leading-none text-[color:var(--gm-ink)]">Shop</h1>
           <p className="text-[14px] text-[color:var(--gm-muted)] mt-1.5">Make every session yours</p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#9DD3F7] text-[#0B2E45]" data-testid="focus-gem-balance">
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#D4F36B] text-[#2B3A06]" data-testid="focus-gem-balance">
           <GameArt name="gem" size={22} />
           <span className="font-display text-[18px] tabular-nums">{(gems ?? 0).toLocaleString()}</span>
         </div>

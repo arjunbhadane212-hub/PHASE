@@ -8,6 +8,7 @@ import BackButton from '../BackButton';
 import { X, Bookmark, BookmarkCheck, LockIcon } from '../icons';
 import { ItemPreview, MONO } from './ShopPieces';
 import { CATEGORY_COPY, ROTATING, RARITY_ORDER, rarityOf } from './shopModel';
+import FullscreenPortal from '../FullscreenPortal';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -94,6 +95,7 @@ export default function CatalogIndex({ model, onClose, onOpenItem, onWish, initi
 
   let n = 0;
   return (
+    <FullscreenPortal>
     <motion.div className="fixed inset-0 z-[90] bg-[color:var(--gm-bg)] overflow-y-auto overscroll-contain" data-testid="catalog-index"
       initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.34, ease: [0.7, 0, 0.3, 1] }}>
       <div className="max-w-3xl mx-auto px-3 sm:px-6 pb-24">
@@ -175,5 +177,6 @@ export default function CatalogIndex({ model, onClose, onOpenItem, onWish, initi
         )}
       </div>
     </motion.div>
+    </FullscreenPortal>
   );
 }

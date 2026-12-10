@@ -8,6 +8,7 @@ import { X, Check, LockIcon, Bookmark, BookmarkCheck } from '../icons';
 import { Confetti } from '../boxopen/fx';
 import { RarityChip, Price, ItemPreview, MONO, ClockTiles, usePrefersCalm } from './ShopPieces';
 import { CATEGORY_COPY, rarityOf, fmt } from './shopModel';
+import FullscreenPortal from '../FullscreenPortal';
 
 export default function ItemSheet({ item, gems, busy, leavesInMs, onClose, onBuy, onEquip, onWish, justBought }) {
   const calm = usePrefersCalm();
@@ -30,6 +31,7 @@ export default function ItemSheet({ item, gems, busy, leavesInMs, onClose, onBuy
   const where = item.inVault ? 'In the Sanctum this week' : item.inDrop ? 'In today\'s drop' : 'Not in the shop right now';
 
   return (
+    <FullscreenPortal>
     <motion.div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/60" onClick={onClose} />
       <motion.div role="dialog" aria-modal="true" aria-label={item.name}
@@ -120,5 +122,6 @@ export default function ItemSheet({ item, gems, busy, leavesInMs, onClose, onBuy
         </div>
       </motion.div>
     </motion.div>
+    </FullscreenPortal>
   );
 }
